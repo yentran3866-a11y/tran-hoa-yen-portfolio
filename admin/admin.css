@@ -1,0 +1,202 @@
+/* ==========================================================================
+   ADMIN CMS STYLESHEET — PORTFOLIO THS. TRẦN HOÀ YÊN
+   Path: /admin/admin.css
+   Theme: Cinematic Editorial Dark & Metallic Bronze Gold (#C5A059)
+   ========================================================================== */
+
+:root {
+  --bg-primary: #0B0D10;
+  --bg-secondary: #14171D;
+  --bg-elevated: #1B2029;
+  --text-primary: #F5F5F7;
+  --text-secondary: #B2B8C6;
+  --text-muted: #7C8496;
+  --gold-primary: #C5A059;
+  --gold-light: #E4C88E;
+  --gold-dark: #947232;
+}
+
+html, body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.text-metallic-gold {
+  background: linear-gradient(135deg, #F0DCB0 0%, #C5A059 48%, #9B7835 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.bg-metallic-gold {
+  background: linear-gradient(135deg, #D9B773 0%, #C5A059 55%, #A6813C 100%);
+}
+.bg-metallic-gold:hover:not(:disabled) {
+  background: linear-gradient(135deg, #E6CA8E 0%, #D1AD66 55%, #B58F46 100%);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0B0D10;
+}
+::-webkit-scrollbar-thumb {
+  background: #252B37;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #C5A059;
+}
+
+/* Inputs */
+.cms-input {
+  background-color: #0D1015;
+  border: 1px solid rgba(245, 245, 247, 0.12);
+  color: #F5F5F7;
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.875rem;
+  width: 100%;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.cms-input:focus {
+  outline: none;
+  border-color: #C5A059;
+  background-color: #11151C;
+  box-shadow: 0 0 0 3px rgba(197, 160, 89, 0.16);
+}
+
+.cms-input::placeholder {
+  color: #5E6678;
+}
+
+.cms-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #B2B8C6;
+  margin-bottom: 0.4rem;
+}
+
+/* Sidebar Nav Item */
+.cms-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #B2B8C6;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.cms-nav-btn:hover {
+  background: rgba(245, 245, 247, 0.04);
+  color: #F5F5F7;
+}
+
+.cms-nav-btn.active {
+  background: linear-gradient(135deg, rgba(197, 160, 89, 0.18) 0%, rgba(197, 160, 89, 0.06) 100%);
+  color: #E4C88E;
+  border-color: rgba(197, 160, 89, 0.38);
+  font-weight: 600;
+}
+
+/* Drag Drop Zone */
+.upload-dropzone {
+  border: 2px dashed rgba(197, 160, 89, 0.35);
+  background: rgba(20, 23, 29, 0.65);
+  transition: all 0.25s ease;
+}
+
+.upload-dropzone.drag-over,
+.upload-dropzone:hover {
+  border-color: #C5A059;
+  background: rgba(197, 160, 89, 0.07);
+}
+
+/* Drag Row */
+.draggable-row.dragging {
+  opacity: 0.45;
+  border-color: #C5A059 !important;
+}
+
+.draggable-row.drag-target {
+  border-top: 2px solid #E4C88E !important;
+}
+
+/* Editorial Markdown Preview inside Admin */
+.admin-prose {
+  color: #D5DAE4;
+  font-size: 0.95rem;
+  line-height: 1.78;
+}
+.admin-prose p { margin-bottom: 1.1rem; }
+.admin-prose h2 {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: #F5F5F7;
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 1.6rem 0 0.75rem;
+}
+.admin-prose h3 {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: #E4C88E;
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.55rem;
+}
+.admin-prose blockquote {
+  margin: 1.25rem 0;
+  padding: 0.85rem 1.1rem;
+  border-left: 3px solid #C5A059;
+  background: rgba(11, 13, 16, 0.75);
+  border-radius: 0 0.65rem 0.65rem 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  color: #E4C88E;
+}
+.admin-prose ul { list-style: disc; padding-left: 1.35rem; margin-bottom: 1.1rem; }
+.admin-prose ol { list-style: decimal; padding-left: 1.35rem; margin-bottom: 1.1rem; }
+.admin-prose li { margin-bottom: 0.4rem; }
+.admin-prose strong { color: #F5F5F7; font-weight: 600; }
+.admin-prose em { color: #E4C88E; }
+.admin-prose code {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.86em;
+  background: rgba(197, 160, 89, 0.14);
+  color: #E4C88E;
+  padding: 0.12rem 0.4rem;
+  border-radius: 0.3rem;
+}
+.admin-prose img {
+  max-width: 100%;
+  border-radius: 0.85rem;
+  margin: 1.1rem 0;
+  border: 1px solid rgba(197, 160, 89, 0.3);
+}
+
+/* Toast Notification */
+@keyframes slideInUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.toast-enter {
+  animation: slideInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

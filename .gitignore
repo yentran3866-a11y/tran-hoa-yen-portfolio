@@ -1,0 +1,13 @@
+# macOS & Office temporary files
+.DS_Store
+~$*
+*.docx
+*.heic
+
+# Raw local archive folders (not needed for static web deploy)
+/deploy-ready/
+/images
+/Ảnh porfolio Yên Trần/
+/Ảnh porfolio Yên Trần/
+.vercel
+.env*

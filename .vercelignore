@@ -1,0 +1,28 @@
+# macOS & Office temporary files
+.DS_Store
+~$*
+*.docx
+*.heic
+
+# Raw local archive folders (not needed for static web deploy)
+/deploy-ready
+/deploy-ready/
+/images
+/Ảnh porfolio Yên Trần
+/Ảnh porfolio Yên Trần/
+/Ảnh porfolio Yên Trần
+/Ảnh porfolio Yên Trần/
+
+# Local config & AI workspace rules
+/.git
+/.git/
+.vercel
+.env*
+.gitignore
+.vercelignore
+AGENTS.md
+GEMINI.md
+.agents
+.agents/
+.agent
+.agent/

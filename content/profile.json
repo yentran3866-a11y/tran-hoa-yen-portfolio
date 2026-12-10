@@ -1,0 +1,179 @@
+{
+  "siteMeta": {
+    "pageTitle": "ThS. Trần Hoà Yên | Đạo diễn Sân khấu - Truyền hình • Giảng viên Đại học • Giám đốc Sự kiện",
+    "brandName": "THS. TRẦN HOÀ YÊN",
+    "brandSubtitle": "Stage & TV Director",
+    "copyright": "© 2026 Trần Hoà Yên. All Rights Reserved."
+  },
+  "hero": {
+    "badge": "Cinematic Editorial & Stage Art Portfolio",
+    "eyebrow": "Hồ sơ Nghệ thuật & Học thuật Chính thức",
+    "fullName": "THS. TRẦN HOÀ YÊN",
+    "roles": [
+      "Đạo diễn Sân khấu - Truyền hình",
+      "Giảng viên Đại học",
+      "Giám đốc Sự kiện"
+    ],
+    "manifesto": "“18 Năm Kiến Tạo Cảm Xúc Nghệ Thuật & Truyền Lửa Thế Hệ Sáng Tạo (2008 – 2026)”",
+    "lead": "Sự giao thoa chuẩn mực giữa bản lĩnh điều phối phòng máy truyền hình trực tiếp tại VTV9, tư duy dàn dựng đại cảnh sân khấu quốc gia, chiến lược điều hành sự kiện tại IGC (GPG) và tâm huyết sư phạm thực chiến trên giảng đường đại học.",
+    "portraitImage": "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1400&q=85",
+    "portraitAlt": "Không gian ánh sáng nghệ thuật sân khấu và truyền hình — ThS. Trần Hoà Yên",
+    "liveTag": "LIVE STAGE & TV",
+    "timecode": "2008 — 2026",
+    "captionLabel": "Director’s Vision",
+    "captionTitle": "Từ Phòng Điều Khiển VTV9 Đến Đại Cảnh Sân Khấu Quốc Gia",
+    "captionNote": "*Ảnh minh họa không gian ánh sáng sân khấu (Có thể tải ảnh chân dung thật tại trang Quản trị /admin)",
+    "stats": [
+      {
+        "value": "18",
+        "label": "Năm Làm Nghề",
+        "sublabel": "Bền bỉ sáng tạo (2008 – 2026)"
+      },
+      {
+        "value": "VTV9",
+        "label": "Đài TH Việt Nam",
+        "sublabel": "Phòng Đạo diễn - Quay phim"
+      },
+      {
+        "value": "15+",
+        "label": "Cụm Tác Phẩm Lớn",
+        "sublabel": "Cầu truyền hình, Lễ hội, MV"
+      },
+      {
+        "value": "02",
+        "label": "Bằng Cấp Chính Quy",
+        "sublabel": "Thạc sĩ QLVH & Cử nhân Đạo diễn"
+      }
+    ]
+  },
+  "about": {
+    "sectionTitle": "Hành Trình Sự Nghiệp & Nền Tảng Học Thuật",
+    "image": "https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1200&q=85",
+    "imageAlt": "Hoạt động đạo diễn truyền hình và sân khấu — ThS. Trần Hoà Yên",
+    "imageBadge": "Từ năm 2008 – Nay",
+    "imageNote": "Tư liệu nghệ thuật sân khấu & điện ảnh",
+    "bioTitle": "Chân Dung Nghề Nghiệp",
+    "bioLead": "ThS. Trần Hoà Yên là Biên tập viên, Đạo diễn Truyền hình và Đạo diễn Sân khấu tại Phòng Đạo diễn - Quay phim, Trung tâm Truyền hình Việt Nam khu vực Nam Bộ (VTV9) từ năm 2008. Đồng thời là Director (Program - Event) tại IGC (thuộc hệ sinh thái Genuine Partner Group - GPG) và Giảng viên thỉnh giảng/cơ hữu chuyên ngành Sự kiện - Truyền thông.",
+    "bioSecondary": "Xuyên suốt hành trình 18 năm (2008 – 2026), mỗi tác phẩm mang dấu ấn Trần Hoà Yên đều là sự kết hợp chặt chẽ giữa kỷ luật sóng truyền hình trực tiếp chính xác từng tích tắc, thẩm mỹ dàn cảnh sân khấu giàu cảm xúc và tư duy quản trị văn hóa bài bản.",
+    "pillarsTitle": "Ba Trụ Cột Sự Nghiệp Hiện Tại",
+    "pillars": [
+      {
+        "icon": "fa-solid fa-satellite-dish",
+        "title": "VTV9 – Đài Truyền hình Việt Nam",
+        "description": "Biên tập viên, Đạo diễn Truyền hình & Đạo diễn Sân khấu — Phòng Đạo diễn - Quay phim (từ 2008)"
+      },
+      {
+        "icon": "fa-solid fa-sitemap",
+        "title": "IGC – Genuine Partner Group (GPG)",
+        "description": "Director (Program - Event) — Hoạch định chiến lược & điều hành sản xuất sự kiện"
+      },
+      {
+        "icon": "fa-solid fa-graduation-cap",
+        "title": "Giảng đường Đại học",
+        "description": "Giảng viên thỉnh giảng / cơ hữu chuyên ngành Sự kiện – Truyền thông"
+      }
+    ],
+    "degrees": [
+      {
+        "icon": "fa-solid fa-award",
+        "badge": "Master’s Degree",
+        "title": "Thạc sĩ Ngành Quản lý Văn hóa",
+        "description": "Nền tảng lý luận cao học chuyên sâu về hoạch định chiến lược văn hóa, tổ chức thiết chế nghệ thuật và quản trị các sự kiện công nghiệp sáng tạo quy mô lớn.",
+        "domain": "Quản trị Nghệ thuật & Văn hóa"
+      },
+      {
+        "icon": "fa-solid fa-masks-theater",
+        "badge": "Bachelor’s Degree",
+        "title": "Cử nhân Đạo diễn Sân khấu - Truyền hình",
+        "description": "Đào tạo bài bản về cấu trúc kịch bản, dàn dựng không gian sân khấu, ngôn ngữ hình ảnh đa góc máy và nghệ thuật chỉ đạo biểu diễn.",
+        "domain": "Đạo diễn Nghệ thuật & Phát sóng"
+      }
+    ]
+  },
+  "academicLeadership": {
+    "sectionTitle": "Giảng Dạy Đại Học & Điều Hành Sự Kiện",
+    "sectionSubtitle": "Hai vai trò song hành tạo nên giá trị khác biệt: mang hơi thở thực chiến từ hiện trường sản xuất vào giảng đường và đưa tư duy học thuật hệ thống vào quản trị sự kiện doanh nghiệp.",
+    "academic": {
+      "badge": "Academic Pillar",
+      "title": "Giảng Viên Đại Học",
+      "institutionLabel": "Đơn vị giảng dạy",
+      "institutionMain": "Trường Đại học Công nghệ TP.HCM (HUTECH)",
+      "institutionSub": "& Nguyên Giảng viên Khoa Truyền thông Sáng tạo – Đại học Nguyễn Tất Thành",
+      "courses": [
+        {
+          "code": "EVT115",
+          "name": "Biên tập chương trình sự kiện"
+        },
+        {
+          "code": "MDC464",
+          "name": "Tổ chức & Sản xuất sự kiện văn hóa"
+        }
+      ],
+      "methods": [
+        {
+          "icon": "fa-solid fa-tower-broadcast",
+          "title": "Mô phỏng phòng điều khiển phát sóng trực tiếp (“Cứu Sóng 15 Phút”)",
+          "description": "Tái hiện áp lực thời gian thực của Control Room ngay trên lớp học, rèn luyện cho sinh viên bản lĩnh xử lý sự cố sân khấu, điều phối đường dây kịch bản và ra quyết định tức thời."
+        },
+        {
+          "icon": "fa-solid fa-layer-group",
+          "title": "Tư duy cấu trúc kịch bản qua thẻ hình ảnh ngẫu nhiên",
+          "description": "Khai phóng năng lực liên tưởng thị giác, xây dựng kết cấu kịch tính (dramaturgy) và sáng tạo ý tưởng chương trình thoát khỏi lối mòn văn bản truyền thống."
+        }
+      ],
+      "footerNote": "Đào tạo thế hệ nhân sự Sự kiện – Truyền thông thực chiến",
+      "footerTag": "HUTECH • NTTU"
+    },
+    "leadership": {
+      "badge": "Executive Leadership",
+      "title": "Giám Đốc Sự Kiện",
+      "orgLabel": "Chức danh & Tổ chức điều hành",
+      "orgMain": "Director (Program - Event) — IGC",
+      "orgSub": "Thuộc hệ sinh thái Genuine Partner Group (GPG)",
+      "domains": [
+        {
+          "code": "STRATEGY",
+          "name": "Hoạch định chiến lược & Concept sự kiện"
+        },
+        {
+          "code": "BRANDING",
+          "name": "Truyền thông thương hiệu & Trải nghiệm"
+        }
+      ],
+      "capabilities": [
+        {
+          "icon": "fa-solid fa-compass-drafting",
+          "title": "Đạo diễn các sự kiện doanh nghiệp & Truyền thông thương hiệu",
+          "description": "Chuyển hóa tầm nhìn và bản sắc văn hóa doanh nghiệp thành những chương trình đại lễ kỷ niệm, hội nghị thượng đỉnh, gala vinh danh và tác phẩm nghe nhìn giàu sức nặng cảm xúc."
+        },
+        {
+          "icon": "fa-solid fa-users-gear",
+          "title": "Quản trị đội ngũ sản xuất đa nhiệm chuẩn quốc tế",
+          "description": "Thiết lập quy trình vận hành đồng bộ giữa sáng tạo nội dung, thiết kế mỹ thuật sân khấu, kỹ thuật âm thanh – ánh sáng – LED, tối ưu ngân sách và kiểm soát rủi ro hiện trường."
+        }
+      ],
+      "footerNote": "Kiến tạo trải nghiệm sự kiện & nâng tầm vị thế thương hiệu",
+      "footerTag": "IGC • GPG"
+    }
+  },
+  "contact": {
+    "sectionTitle": "Kết Nối Hợp Tác",
+    "sectionSubtitle": "Sẵn sàng đồng hành cùng các đài truyền hình, cơ quan ban ngành, tập đoàn doanh nghiệp và các trường đại học trong những dự án nghệ thuật, sự kiện và đào tạo chuyên sâu.",
+    "email": "yentran.3866@gmail.com",
+    "location": "TP. Hồ Chí Minh, Việt Nam",
+    "locationNote": "Sẵn sàng công tác & chỉ đạo sản xuất tại các tỉnh thành trên toàn quốc và quốc tế.",
+    "collaborationTags": [
+      "Tổng đạo diễn Lễ hội & Sự kiện",
+      "Cầu truyền hình & Live TV",
+      "Thỉnh giảng & Cố vấn học thuật",
+      "MV & Phim tài liệu doanh nghiệp"
+    ],
+    "subjects": [
+      "Tổng Đạo diễn Lễ hội & Giám đốc Sự kiện",
+      "Đạo diễn Sân khấu & Truyền hình Trực tiếp",
+      "Giảng dạy, Hội thảo & Cố vấn Học thuật",
+      "Sản xuất MV & Phim Tài liệu Doanh nghiệp",
+      "Hợp tác Chuyên môn Khác"
+    ]
+  }
+}

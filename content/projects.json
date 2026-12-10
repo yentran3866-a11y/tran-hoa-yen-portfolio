@@ -1,0 +1,324 @@
+{
+  "sectionTitle": "Dự Án & Tác Phẩm Tiêu Biểu",
+  "sectionSubtitle": "Tuyển chọn những dấu ấn tiêu biểu thuộc 5 lĩnh vực mũi nhọn: từ các cầu truyền hình chính luận cấp quốc gia, chương trình VTV9, lễ hội văn hóa – thể thao đến âm nhạc nghệ thuật và phim doanh nghiệp.",
+  "footnote": "*Hình ảnh có thể cập nhật trực tiếp từ kho tư liệu cá nhân thông qua trang Quản trị (/admin)",
+  "categories": [
+    {
+      "id": "all",
+      "label": "Tất cả tác phẩm",
+      "fullTitle": "Toàn bộ Dự án Tiêu biểu"
+    },
+    {
+      "id": "cau-truyen-hinh",
+      "label": "Cầu truyền hình & Chính luận",
+      "fullTitle": "Cầu truyền hình & Chính luận quy mô lớn"
+    },
+    {
+      "id": "truyen-hinh-cong-dong",
+      "label": "Truyền hình & Cộng đồng (VTV9)",
+      "fullTitle": "Chương trình Truyền hình & Cộng đồng (VTV9)"
+    },
+    {
+      "id": "le-hoi-the-thao",
+      "label": "Lễ hội, Thể thao & Hoa hậu",
+      "fullTitle": "Lễ hội, Thể thao & Hoa hậu"
+    },
+    {
+      "id": "am-nhac-nghe-thuat",
+      "label": "Âm nhạc & Nghệ thuật",
+      "fullTitle": "Âm nhạc & Nghệ thuật"
+    },
+    {
+      "id": "mv-phim-doanh-nghiep",
+      "label": "MV & Phim Doanh nghiệp",
+      "fullTitle": "Music Video & Phim Doanh nghiệp"
+    }
+  ],
+  "projects": [
+    {
+      "id": 1,
+      "code": "01",
+      "category": "cau-truyen-hinh",
+      "categoryName": "Cầu truyền hình & Chính luận quy mô lớn",
+      "title": "Dấu Chân Phía Trước",
+      "role": "Tổng đạo diễn (Điểm cầu TP.HCM)",
+      "organization": "Đài Truyền hình Việt Nam • Cầu truyền hình Quốc gia",
+      "format": "Cầu truyền hình trực tiếp đa điểm cầu",
+      "image": "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Sân khấu đại cảnh & ánh sáng cầu truyền hình trực tiếp",
+      "summary": "Chỉ đạo toàn diện mặt trận nghệ thuật, dàn cảnh sân khấu và điều phối đường dây phát sóng trực tiếp tại điểm cầu trọng điểm TP. Hồ Chí Minh.",
+      "description": "Chương trình cầu truyền hình chính luận nghệ thuật quy mô quốc gia tái hiện hành trình lịch sử hào hùng của dân tộc. Trên cương vị Tổng đạo diễn tại điểm cầu TP.HCM, ThS. Trần Hoà Yên trực tiếp thiết kế nhịp điệu sân khấu thực cảnh, chỉ huy hệ thống xe màu OB Van, đồng bộ tín hiệu khắt khe từng giây với các điểm cầu trên cả nước.",
+      "highlights": [
+        "Tổng chỉ huy dàn dựng sân khấu, âm thanh, ánh sáng và hệ thống màn hình LED đại cảnh tại điểm cầu TP.HCM.",
+        "Điều phối hàng trăm nghệ sĩ, diễn viên quần chúng cùng ê-kíp quay phim đa góc máy (Multi-camera Live Broadcast).",
+        "Đảm bảo khớp nối kịch bản phát sóng trực tiếp chuẩn xác tuyệt đối trên sóng quốc gia."
+      ]
+    },
+    {
+      "id": 2,
+      "code": "02",
+      "category": "cau-truyen-hinh",
+      "categoryName": "Cầu truyền hình & Chính luận quy mô lớn",
+      "title": "Kỷ niệm 85 năm Bác Hồ về nước Lãnh đạo Cách mạng Việt Nam",
+      "role": "Tổng đạo diễn (Điểm cầu TP.HCM)",
+      "organization": "Đài Truyền hình Việt Nam • Sự kiện Chính luận Cấp Quốc gia",
+      "format": "Cầu truyền hình trực tiếp lịch sử – chính luận",
+      "image": "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Không gian đại lễ chính luận quốc gia",
+      "summary": "Dàn dựng không gian nghệ thuật trang trọng, giàu chiều sâu lịch sử tại điểm cầu TP.HCM nhân cột mốc 85 năm Bác Hồ trở về Tổ quốc lãnh đạo Cách mạng.",
+      "description": "Sự kiện chính luận trọng đại khắc họa tầm vóc lịch sử của mùa Xuân Pác Bó và hành trình giải phóng dân tộc. Điểm cầu TP.HCM mang sứ mệnh kết nối mạch nguồn tri ân từ thành phố mang tên Bác thông qua ngôn ngữ thực cảnh, hợp xướng giao hưởng và phóng sự tài liệu đan xen mượt mà.",
+      "highlights": [
+        "Kiến tạo ngôn ngữ thị giác trang nghiêm, kết hợp hài hòa giữa tính chính luận chuẩn mực và xúc cảm nghệ thuật.",
+        "Chỉ đạo trực tiếp công tác hợp luyện, tổng duyệt và phát sóng trực tiếp an toàn tuyệt đối.",
+        "Kết nối mạch cảm xúc liền mạch giữa điểm cầu TP.HCM với các địa danh lịch sử cách mạng."
+      ]
+    },
+    {
+      "id": 3,
+      "code": "03",
+      "category": "cau-truyen-hinh",
+      "categoryName": "Cầu truyền hình & Chính luận quy mô lớn",
+      "title": "Xuân Quê Hương (Bộ Ngoại giao)",
+      "role": "Tổ chức sản xuất truyền hình trực tiếp",
+      "organization": "Bộ Ngoại giao & Đài Truyền hình Việt Nam",
+      "format": "Đại nhạc hội & Giao lưu kiều bào truyền hình trực tiếp",
+      "image": "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Sân khấu đại nhạc hội văn hóa đối ngoại",
+      "summary": "Điều phối và tổ chức sản xuất truyền hình trực tiếp sự kiện văn hóa đối ngoại trọng điểm thường niên dành cho cộng đồng người Việt Nam ở nước ngoài.",
+      "description": "\"Xuân Quê Hương\" là chương trình văn hóa – đối ngoại cấp Nhà nước quy tụ hàng nghìn kiều bào tiêu biểu từ khắp năm châu trở về đón Tết cổ truyền. Công tác tổ chức sản xuất truyền hình trực tiếp đòi hỏi quy trình lễ tân ngoại giao nghiêm ngặt, an ninh phát sóng cao độ và chất lượng nghệ thuật xứng tầm quốc gia.",
+      "highlights": [
+        "Thiết lập quy trình tổ chức sản xuất truyền hình trực tiếp đồng bộ giữa Bộ Ngoại giao, ban tổ chức địa phương và đài truyền hình.",
+        "Quản trị tiến độ hậu cần kỹ thuật, đường truyền vệ tinh/cáp quang và phương án dự phòng phát sóng an toàn.",
+        "Tôn vinh bản sắc văn hóa Tết Việt ấm áp, sang trọng hướng tới đồng bào xa Tổ quốc."
+      ]
+    },
+    {
+      "id": 4,
+      "code": "04",
+      "category": "cau-truyen-hinh",
+      "categoryName": "Cầu truyền hình & Chính luận quy mô lớn",
+      "title": "Vinh Quang Công An Nhân Dân Việt Nam",
+      "role": "Biên tập, Trợ lý đạo diễn & Đạo diễn sân khấu",
+      "organization": "Bộ Công an & Đài Truyền hình Việt Nam",
+      "format": "Chương trình nghệ thuật chính luận truyền hình trực tiếp",
+      "image": "https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Ánh sáng sân khấu đại lễ tôn vinh",
+      "summary": "Đảm nhiệm đa vai trò từ biên tập kịch bản nội dung đến điều phối dàn dựng trực tiếp trên sân khấu đại lễ tôn vinh lực lượng Công an Nhân dân.",
+      "description": "Tác phẩm nghệ thuật chính luận tôn vinh những chiến công thầm lặng và sự hy sinh cao cả của lực lượng Công an Nhân dân Việt Nam. Đảm nhận chuỗi vai trò xuyên suốt từ Biên tập nội dung, Trợ lý đạo diễn đến Đạo diễn sân khấu giúp kết nối chặt chẽ ý đồ kịch bản văn học với nhịp chuyển cảnh thực tế trên sân khấu lớn.",
+      "highlights": [
+        "Biên tập đường dây kịch bản giàu chất sử thi, kết hợp phóng sự nhân vật thật và các tiết mục dàn dựng quy mô.",
+        "Trực tiếp chỉ huy mặt trận sân khấu (Stage Direction), điều phối lực lượng vũ trang, khí tài và nghệ sĩ biểu diễn.",
+        "Giữ vững nhịp độ chuyển cảnh liền mạch dưới áp lực sóng truyền hình trực tiếp."
+      ]
+    },
+    {
+      "id": 5,
+      "code": "05",
+      "category": "cau-truyen-hinh",
+      "categoryName": "Cầu truyền hình & Chính luận quy mô lớn",
+      "title": "“Tổ Quốc Bình Yên” & “Giữ Trọn Lời Thề”",
+      "role": "Trợ lý đạo diễn",
+      "organization": "Truyền hình Quốc gia • Chương trình Chính luận Nghệ thuật",
+      "format": "Gala chính luận & Giao lưu nghệ thuật trực tiếp",
+      "image": "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Không gian sân khấu giao hưởng chính luận",
+      "summary": "Phối hợp điều hành tổng thể kịch bản phân cảnh, kết nối phòng điều khiển hình ảnh và sân khấu cho hai chương trình chính luận giàu cảm xúc.",
+      "description": "Hai chương trình nghệ thuật chính luận đặc biệt khắc họa hình tượng người chiến sĩ bảo vệ bình yên Tổ quốc và lời thề sắt son với nhân dân. Vai trò Trợ lý đạo diễn đóng vai trò cầu nối trung tâm giữa Tổng đạo diễn và toàn bộ các tổ chuyên môn: ánh sáng, âm thanh, đạo cụ, MC và khách mời giao lưu.",
+      "highlights": [
+        "Xây dựng kịch bản kỹ thuật chi tiết (Cue Sheet) cho từng tiết mục và phần giao lưu khách mời.",
+        "Điều phối tiến độ tập luyện, ráp sân khấu và kiểm soát thời lượng phát sóng chính xác.",
+        "Tạo nên những khoảng lặng giàu tính nhân văn xen lẫn cao trào nghệ thuật hào sảng."
+      ]
+    },
+    {
+      "id": 6,
+      "code": "06",
+      "category": "truyen-hinh-cong-dong",
+      "categoryName": "Chương trình Truyền hình & Cộng đồng (VTV9)",
+      "title": "Nghĩa Tình Phương Nam (2025 – 2026)",
+      "role": "Đạo diễn sân khấu (Truyền hình trực tiếp)",
+      "organization": "VTV9 – Trung tâm Truyền hình Việt Nam khu vực Nam Bộ",
+      "format": "Chương trình nghệ thuật thiện nguyện truyền hình trực tiếp",
+      "image": "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Ánh sáng sân khấu nhân văn ấm áp",
+      "summary": "Đạo diễn sân khấu chương trình truyền hình trực tiếp kết nối tấm lòng nhân ái phương Nam sẻ chia cùng đồng bào vượt qua thiên tai, khó khăn.",
+      "description": "\"Nghĩa Tình Phương Nam\" (2025 – 2026) là dấu ấn nhân văn sâu sắc trên sóng VTV9, lan tỏa tinh thần tương thân tương ái hào hiệp của người dân Nam Bộ. Không gian sân khấu được dàn dựng tinh tế, mộc mạc mà lay động, đặt cảm xúc chân thực của câu chuyện con người làm trung tâm.",
+      "highlights": [
+        "Dàn dựng không gian sân khấu giàu cảm xúc, tôn vinh giá trị sẻ chia và tình đồng bào gắn kết.",
+        "Điều phối linh hoạt giữa biểu diễn nghệ thuật trực tiếp, cầu nối quyên góp và giao lưu nhân chứng.",
+        "Tạo sức lan tỏa truyền thông mạnh mẽ, thu hút sự đồng hành rộng khắp của cộng đồng và doanh nghiệp."
+      ]
+    },
+    {
+      "id": 7,
+      "code": "07",
+      "category": "truyen-hinh-cong-dong",
+      "categoryName": "Chương trình Truyền hình & Cộng đồng (VTV9)",
+      "title": "Hiểu Luật Mỗi Ngày (VTV9)",
+      "role": "Đồng đạo diễn",
+      "organization": "VTV9 – Đài Truyền hình Việt Nam",
+      "format": "Chuyên mục truyền hình phổ biến kiến thức pháp luật",
+      "image": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Phòng điều khiển & trường quay truyền hình",
+      "summary": "Đồng đạo diễn chuỗi chương trình truyền hình mang kiến thức pháp luật đến gần hơn với đời sống người dân qua cách thể hiện sinh động, dễ tiếp cận.",
+      "description": "Chương trình định kỳ trên sóng VTV9 chuyển hóa các quy định pháp luật khô khan thành những tình huống đời thường gần gũi, dễ hiểu và thiết thực cho khán giả đại chúng khu vực Nam Bộ. Đòi hỏi tư duy dàn dựng gọn gàng, chuẩn mực về pháp lý nhưng vẫn hấp dẫn về nhịp điệu truyền hình.",
+      "highlights": [
+        "Thiết kế format thể hiện trực quan, kết hợp tình huống thực tế và phân tích chuyên gia rõ ràng.",
+        "Kiểm soát chặt chẽ tính chuẩn xác thông tin song hành cùng thẩm mỹ hình ảnh trường quay VTV9.",
+        "Duy trì chất lượng sản xuất ổn định, bền bỉ phục vụ khán giả truyền hình hàng ngày."
+      ]
+    },
+    {
+      "id": 8,
+      "code": "08",
+      "category": "truyen-hinh-cong-dong",
+      "categoryName": "Chương trình Truyền hình & Cộng đồng (VTV9)",
+      "title": "Đi Bộ Vì Nạn Nhân Chất Độc Da Cam",
+      "role": "Đạo diễn sân khấu truyền hình trực tiếp thường niên",
+      "organization": "Hội Nạn nhân Chất độc Da cam/Dioxin & VTV9",
+      "format": "Sự kiện cộng đồng ngoài trời & Truyền hình trực tiếp thường niên",
+      "image": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Sự kiện truyền hình trực tiếp ngoài trời",
+      "summary": "Chỉ đạo sân khấu truyền hình trực tiếp thường niên quy tụ hàng nghìn người tham gia đồng hành, tiếp sức cho các nạn nhân chất độc da cam.",
+      "description": "Sự kiện nhân đạo truyền thống thường niên tại TP.HCM thu hút hơn 5.000 đại biểu, nghệ sĩ, sinh viên và người dân tham gia. Với đặc thù sân khấu ngoài trời buổi sáng sớm và phát sóng trực tiếp trên VTV9, công tác đạo diễn sân khấu đòi hỏi khả năng kiểm soát hiện trường rộng lớn và kết nối nhịp lễ – hội chuẩn xác.",
+      "highlights": [
+        "Đạo diễn sân khấu lễ phát động truyền hình trực tiếp ngoài trời với quy mô hàng nghìn người tham dự.",
+        "Điều phối nghi thức lễ trang trọng, tiết mục cổ động nhân văn và khoảnh khắc xuất phát đồng loạt.",
+        "Gắn bó nhiều năm liên tiếp, góp phần lan tỏa thông điệp xoa dịu nỗi đau da cam trong cộng đồng."
+      ]
+    },
+    {
+      "id": 9,
+      "code": "09",
+      "category": "le-hoi-the-thao",
+      "categoryName": "Lễ hội, Thể thao & Hoa hậu",
+      "title": "Lễ hội Tôm hùm Sông Cầu Phú Yên",
+      "role": "Tổng đạo diễn",
+      "organization": "UBND Thị xã Sông Cầu – Tỉnh Phú Yên",
+      "format": "Đại lễ hội văn hóa – du lịch biển quy mô cấp tỉnh",
+      "image": "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Đại sân khấu lễ hội văn hóa biển",
+      "summary": "Tổng đạo diễn đại lễ hội văn hóa – kinh tế biển đặc sắc tại Phú Yên, tôn vinh di sản làng nghề và khát vọng vươn khơi của ngư dân miền Trung.",
+      "description": "Trên cương vị Tổng đạo diễn, ThS. Trần Hoà Yên đã kiến tạo bức tranh nghệ thuật thực cảnh hoành tráng bên vịnh Xuân Đài – Sông Cầu. Chương trình kết hợp hài hòa chất liệu dân gian miền biển (hò bá trạo, văn hóa ngư cư) cùng công nghệ trình diễn âm thanh, ánh sáng, visual 3D hiện đại trước hàng vạn khán giả.",
+      "highlights": [
+        "Xây dựng concept tổng thể, kịch bản nghệ thuật và dàn dựng đại cảnh sân khấu ngoài trời quy mô lớn.",
+        "Kết hợp tinh hoa văn hóa bản địa xứ Nẫu với ngôn ngữ trình diễn đương đại giàu tính lễ hội.",
+        "Quảng bá mạnh mẽ thương hiệu kinh tế biển và du lịch Sông Cầu – Phú Yên trên sóng truyền hình."
+      ]
+    },
+    {
+      "id": 10,
+      "code": "10",
+      "category": "le-hoi-the-thao",
+      "categoryName": "Lễ hội, Thể thao & Hoa hậu",
+      "title": "Giải Bóng chuyền Quốc tế Nữ Cúp Bình Điền (Nhiều mùa giải)",
+      "role": "Đạo diễn sân khấu Lễ Khai mạc & Bế mạc",
+      "organization": "VTV9 – Bình Điền • Giải Thể thao Quốc tế",
+      "format": "Lễ Khai mạc & Bế mạc truyền hình trực tiếp",
+      "image": "https://images.unsplash.com/photo-1504450758481-7338eba7524a?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Nhà thi đấu quốc tế & ánh sáng lễ khai mạc",
+      "summary": "Đạo diễn sân khấu Lễ Khai mạc & Bế mạc qua nhiều mùa giải cho giải bóng chuyền nữ quốc tế uy tín bậc nhất Việt Nam.",
+      "description": "Cúp VTV9 – Bình Điền là giải đấu thể thao quốc tế danh giá quy tụ các câu lạc bộ bóng chuyền nữ hàng đầu châu Á và thế giới. Việc dàn dựng Lễ Khai mạc và Bế mạc ngay trên mặt sân nhà thi đấu đòi hỏi giải pháp chuyển đổi không gian thần tốc, an toàn mặt sân tiêu chuẩn quốc tế và bùng nổ tinh thần thể thao.",
+      "highlights": [
+        "Thiết kế đội hình diễu hành, nghi thức quốc tế và tiết mục nghệ thuật mang đậm bản sắc vùng miền đăng cai.",
+        "Giải bài toán kỹ thuật lắp đặt – thu dọn đạo cụ sân khấu cực nhanh ngay trước giờ bóng lăn trực tiếp.",
+        "Đồng hành xuyên suốt nhiều mùa giải, tạo dấu ấn chuyên nghiệp trên sóng truyền hình toàn quốc."
+      ]
+    },
+    {
+      "id": 11,
+      "code": "11",
+      "category": "le-hoi-the-thao",
+      "categoryName": "Lễ hội, Thể thao & Hoa hậu",
+      "title": "Duyên Dáng Áo Dài Châu Âu",
+      "role": "Đạo diễn chương trình",
+      "organization": "Liên hiệp Hội Phụ nữ Việt Nam tại Châu Âu",
+      "format": "Đêm chung kết tôn vinh văn hóa & nhan sắc Việt tại Châu Âu",
+      "image": "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Sàn diễn thời trang & ánh sáng nghệ thuật",
+      "summary": "Đưa vẻ đẹp tà áo dài và cốt cách người phụ nữ Việt Nam tỏa sáng sang trọng trên sân khấu quốc tế giữa lòng Châu Âu.",
+      "description": "Sự kiện văn hóa – nhan sắc quy mô lớn quy tụ các thí sinh người Việt từ nhiều quốc gia Châu Âu. ThS. Trần Hoà Yên trực tiếp cầm trịch vai trò Đạo diễn chương trình, định hình phong cách catwalk, bố cục ánh sáng tôn vinh chất liệu lụa Việt và kết nối tinh thần tự hào nguồn cội nơi xứ người.",
+      "highlights": [
+        "Đạo diễn tổng thể đường dây kịch bản đêm chung kết, trình diễn bộ sưu tập áo dài và lễ đăng quang.",
+        "Làm việc hiệu quả với đội ngũ kỹ thuật quốc tế tại Châu Âu, đảm bảo chuẩn mực thẩm mỹ cao cấp.",
+        "Góp phần quảng bá di sản văn hóa Áo dài Việt Nam đến bạn bè quốc tế và cộng đồng kiều bào."
+      ]
+    },
+    {
+      "id": 12,
+      "code": "12",
+      "category": "am-nhac-nghe-thuat",
+      "categoryName": "Âm nhạc & Nghệ thuật",
+      "title": "Chuỗi chương trình: “Tình Khúc Vượt Thời Gian”, “Sol Vàng”, “Sài Gòn Đêm Thứ 7”, “Cửa Sổ Tình Yêu”",
+      "role": "Đạo diễn",
+      "organization": "VTV9 – Đài Truyền hình Việt Nam",
+      "format": "Chuỗi chương trình âm nhạc nghệ thuật thương hiệu VTV9",
+      "image": "https://images.unsplash.com/photo-1511192336575-5a79af67a629?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Sân khấu âm nhạc thính phòng & ánh sáng vàng đồng",
+      "summary": "Đạo diễn hàng loạt thương hiệu âm nhạc vàng son định hình gu thưởng thức nghệ thuật sang trọng trên sóng VTV9 suốt nhiều năm liền.",
+      "description": "Bốn thương hiệu âm nhạc đình đám gắn liền với ký ức của hàng triệu khán giả yêu nhạc: \"Sol Vàng\" tôn vinh sự nghiệp các danh ca – nhạc sĩ huyền thoại; \"Tình Khúc Vượt Thời Gian\" lắng đọng những giai điệu bất hủ; \"Sài Gòn Đêm Thứ 7\" trẻ trung, đa sắc màu giải trí; và \"Cửa Sổ Tình Yêu\" trữ tình, sâu lắng.",
+      "highlights": [
+        "Dàn dựng hàng trăm tiết mục live-band cùng các danh ca, ngôi sao hàng đầu nền âm nhạc Việt Nam.",
+        "Xây dựng mỹ thuật sân khấu và ngôn ngữ góc máy tinh tế, giàu chất điện ảnh cho từng chủ đề đêm nhạc.",
+        "Khẳng định bản lĩnh nữ đạo diễn đứng sau những chương trình âm nhạc có tuổi thọ và rating ấn tượng bậc nhất VTV9."
+      ]
+    },
+    {
+      "id": 13,
+      "code": "13",
+      "category": "am-nhac-nghe-thuat",
+      "categoryName": "Âm nhạc & Nghệ thuật",
+      "title": "Chương trình Chào Năm Mới (Đài Truyền hình Đồng Nai)",
+      "role": "Đạo diễn",
+      "organization": "Đài Phát thanh – Truyền hình Đồng Nai (ĐNRTV)",
+      "format": "Đại nhạc hội nghệ thuật đặc biệt đón năm mới",
+      "image": "https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Pháo hoa & sân khấu đại nhạc hội Chào Năm Mới",
+      "summary": "Đạo diễn chương trình nghệ thuật đặc biệt thời khắc chuyển giao năm mới với sắc màu rực rỡ, hiện đại và tràn đầy sinh khí mùa xuân.",
+      "description": "Chương trình nghệ thuật điểm nhấn dịp Tết Dương lịch / Nguyên đán của Đài Phát thanh – Truyền hình Đồng Nai, mang đến bữa tiệc âm nhạc – vũ đạo – trình diễn ánh sáng tưng bừng, khơi dậy niềm tin và khát vọng phát triển năng động của vùng đất Đông Nam Bộ.",
+      "highlights": [
+        "Thiết kế cấu trúc chương trình giàu năng lượng, kết nối truyền thống văn hóa với hơi thở đô thị hiện đại.",
+        "Chỉ đạo dàn dựng sân khấu, vũ đoàn và kỹ thuật ghi hình/truyền hình trực tiếp sắc nét.",
+        "Tạo điểm nhấn cảm xúc trọn vẹn trong khoảnh khắc chào đón năm mới của khán giả truyền hình."
+      ]
+    },
+    {
+      "id": 14,
+      "code": "14",
+      "category": "mv-phim-doanh-nghiep",
+      "categoryName": "Music Video & Phim Doanh nghiệp",
+      "title": "Đạo diễn MV cho các ca sĩ: Nguyễn Phi Hùng, Phương Thanh, Hữu Kiên",
+      "role": "Đạo diễn Music Video",
+      "organization": "Sản xuất Âm nhạc & Điện ảnh • Phát sóng VTV & Digital",
+      "format": "Music Video nghệ thuật & điện ảnh",
+      "image": "https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Máy quay điện ảnh & bối cảnh sản xuất MV",
+      "summary": "Đạo diễn các sản phẩm Music Video giàu ngôn ngữ điện ảnh và chiều sâu cảm xúc cho các nghệ sĩ tên tuổi: Nguyễn Phi Hùng, Phương Thanh, Hữu Kiên.",
+      "description": "Mỗi Music Video là một tác phẩm kể chuyện bằng hình ảnh (visual storytelling) mang cá tính riêng biệt của từng nghệ sĩ: từ khí phách hào hùng của người lính Không quân cùng ca sĩ Nguyễn Phi Hùng, chất giọng nội lực đầy tự sự của ca sĩ Phương Thanh, đến những giai điệu tri ân sâu lắng cùng ca sĩ dòng nhạc thính phòng – cách mạng Hữu Kiên.",
+      "highlights": [
+        "Phát triển ý tưởng kịch bản phân cảnh (Storyboard), chỉ đạo diễn xuất và thiết kế mỹ thuật bối cảnh quay.",
+        "Kết hợp kỹ thuật quay phim điện ảnh, ánh sáng hiện trường và hậu kỳ dựng phim – chỉnh màu (Color Grading) chỉn chu.",
+        "Nhiều tác phẩm được phát sóng trang trọng trong các khung giờ nghệ thuật đặc biệt của VTV và nhận đánh giá cao từ báo giới."
+      ]
+    },
+    {
+      "id": 15,
+      "code": "15",
+      "category": "mv-phim-doanh-nghiep",
+      "categoryName": "Music Video & Phim Doanh nghiệp",
+      "title": "Phim tài liệu “Kỷ niệm 20 năm Vietcombank Bắc Sài Gòn”",
+      "role": "Biên kịch, Biên tập & Đạo diễn sản xuất",
+      "organization": "Ngân hàng TMCP Ngoại thương Việt Nam – Chi nhánh Bắc Sài Gòn",
+      "format": "Phim tài liệu thương hiệu & Kỷ niệm thành lập doanh nghiệp",
+      "image": "https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&w=1000&q=80",
+      "imagePlaceholderNote": "Ống kính máy quay phim tài liệu doanh nghiệp",
+      "summary": "Đảm nhiệm trọn vẹn từ Biên kịch, Biên tập lời bình đến Đạo diễn sản xuất bộ phim tài liệu dấu ấn 20 năm hình thành và vươn tầm của Vietcombank Bắc Sài Gòn.",
+      "description": "Bộ phim tài liệu doanh nghiệp tái hiện chặng đường hai thập kỷ kiến tạo uy tín, bản lĩnh vượt thử thách và văn hóa tận tâm của tập thể Vietcombank Bắc Sài Gòn. Sự kết hợp giữa tư duy báo chí truyền hình sắc bén và cảm quan điện ảnh giúp bộ phim vừa chuẩn mực tầm vóc định chế tài chính hàng đầu, vừa chạm tới niềm tự hào của các thế hệ cán bộ nhân viên.",
+      "highlights": [
+        "Chấp bút kịch bản cấu trúc chương hồi, biên tập lời bình giàu sức nặng văn học và giá trị thương hiệu.",
+        "Đạo diễn sản xuất toàn trình: khảo sát bối cảnh, phỏng vấn lãnh đạo, ghi hình đại cảnh và giám sát hậu kỳ âm thanh – hình ảnh.",
+        "Trình chiếu trang trọng tại Đại lễ Kỷ niệm 20 năm, trở thành tư liệu truyền thông thương hiệu tiêu biểu của đơn vị."
+      ]
+    }
+  ]
+}
