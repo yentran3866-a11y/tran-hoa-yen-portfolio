@@ -5,12 +5,12 @@
 - **Tên dự án Vercel (`projectName`):** `tran-hoa-yen-portfolio`
 - **Tài khoản / Team Vercel:** `yentran3866-6437`
 - **URL Production chính thức:** https://tran-hoa-yen-portfolio.vercel.app
-- **Trang Quản trị Nội dung (Admin CMS):** https://tran-hoa-yen-portfolio.vercel.app/admin
+- **Trang Quản trị Nội dung (Admin CMS):** https://tran-hoa-yen-portfolio.vercel.app/admin (kết nối GitHub REST API qua Fine-grained PAT của tài khoản `yentran3866-a11y`, lưu tại `localStorage`)
 - **Cấu trúc dữ liệu Static CMS:**
   - `content/profile.json`: Tiểu sử, Hero, Học vấn, Giảng dạy & Điều hành, Liên hệ
   - `content/projects.json`: Danh mục & các Dự án / Tác phẩm tiêu biểu
-  - `content/posts/index.json` & `content/posts/*.md`: Danh sách và nội dung Markdown các bài viết Góc chia sẻ
-  - `public/images/uploads/`: Thư mục chứa hình ảnh tải lên từ trang quản trị `/admin`
+  - `content/posts.json`: Danh sách và nội dung chi tiết các bài viết Chia sẻ
+  - `public/images/uploads/`: Thư mục chứa hình ảnh tải lên trực tiếp từ trang quản trị `/admin`
 - **Đường dẫn Node.js & Vercel CLI:** `~/.local/node/bin` (`vercel` đã được cấu hình trong `PATH`)
 - **Các tệp cấu hình triển khai:** `vercel.json`, `.vercelignore`, `.vercel/project.json`
 

@@ -1,14 +1,16 @@
 /**
  * ============================================================================
- * STATIC CMS ADMIN PANEL — PORTFOLIO THS. ĐẠO DIỄN TRẦN HOÀ YÊN
+ * GIT-BACKED STATIC CMS ADMIN PANEL — PORTFOLIO THS. ĐẠO DIỄN TRẦN HOÀ YÊN
  * Path: /admin/admin.js
- * Kết nối trực tiếp GitHub REST & Git Data API (Zero Database, Atomic Commit)
+ * Kết nối trực tiếp GitHub REST API bằng Fine-grained Personal Access Token
+ * Tài khoản mặc định hỗ trợ: yentran3866-a11y (Token lưu riêng tại localStorage)
  * ============================================================================
  */
 
-const STORAGE_KEY_LOCAL = 'thy_cms_auth_v1';
-const STORAGE_KEY_SESSION = 'thy_cms_auth_session_v1';
+const STORAGE_KEY_LOCAL = 'thy_cms_github_auth_v2';
 const STORAGE_DEPLOY_HOOK = 'thy_cms_vercel_hook_v1';
+const DEFAULT_GITHUB_OWNER = 'yentran3866-a11y';
+const DEFAULT_GITHUB_REPO = 'yentran3866-a11y/tran-hoa-yen-portfolio';
 const EMPTY_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const SITE_CORE_FILES = [
@@ -24,11 +26,11 @@ const SITE_CORE_FILES = [
 ];
 
 const TAB_TITLES = {
-  projects: 'Quản lý Dự án & Tác phẩm',
-  posts: 'Quản lý Bài viết / Góc chia sẻ',
-  profile: 'Quản lý Tiểu sử & Hồ sơ Cá nhân',
-  media: 'Thư viện Hình ảnh (Media Manager)',
-  settings: 'Kết nối GitHub & Lịch sử Xuất bản'
+  projects: 'Dự án & Tác phẩm',
+  posts: 'Bài viết & Chia sẻ',
+  media: 'Thư viện Ảnh (public/images/uploads/)',
+  profile: 'Thông tin Cá nhân (content/profile.json)',
+  settings: 'Trạng thái Kết nối GitHub'
 };
 
 const state = {
@@ -36,26 +38,21 @@ const state = {
   needsBootstrap: false,
   activeTab: 'projects',
 
-  // CMS Data
+  // 3 Core JSON Data Documents in content/
   projectsDoc: null, // content/projects.json
+  postsDoc: null,    // content/posts.json
   profileDoc: null,  // content/profile.json
-  postsDoc: null,    // content/posts/index.json
-  postBodies: new Map(), // slug -> raw markdown body (without frontmatter)
 
-  // Media library items: { name, path: 'public/images/uploads/x.jpg', url, size, sha, isPending, base64, dataUrl }
+  // Uploaded images in public/images/uploads/
   mediaFiles: [],
 
-  // Change tracking
+  // Unsaved JSON change flags
   dirty: {
     projects: false,
-    profile: false,
-    postsIndex: false,
-    postsChanged: new Set(), // slugs modified/added
-    filesDeleted: new Set(), // repo-relative paths to delete on publish
-    uploadsAdded: new Map()  // repo-relative path -> { name, base64, dataUrl, size }
+    posts: false,
+    profile: false
   },
 
-  // UI helpers
   editingPostOriginalSlug: null,
   mediaPickerCallback: null,
   quickUploadCallback: null,
@@ -70,8 +67,8 @@ document.addEventListener('DOMContentLoaded', () => {
   bindNavigationEvents();
   bindProjectsEvents();
   bindPostsEvents();
-  bindProfileEvents();
   bindMediaEvents();
+  bindProfileEvents();
   bindPublishEvents();
   bindSettingsEvents();
 
@@ -86,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================================
-// GITHUB API CLIENT & UTF-8 BASE64 HELPERS
+// GITHUB REST API CLIENT & UTF-8 BASE64 ENCODING
 // ============================================================================
 function utf8ToBase64(str) {
   const bytes = new TextEncoder().encode(str);
@@ -139,8 +136,8 @@ async function ghFetch(endpoint, options = {}, tokenOverride = null) {
 
   if (res.status === 204) return null;
 
-  let data = null;
   const text = await res.text();
+  let data = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch (_) {
@@ -156,24 +153,58 @@ async function ghFetch(endpoint, options = {}, tokenOverride = null) {
   return data;
 }
 
-async function ghGetFileText(repoPath) {
+async function ghGetFile(repoPath) {
   const { owner, repo, branch } = state.auth;
   const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
-  const data = await ghFetch(
+  return ghFetch(
     `/repos/${owner}/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`
   );
+}
+
+async function ghGetFileText(repoPath) {
+  const data = await ghGetFile(repoPath);
   if (!data || data.type !== 'file') throw new Error(`Không tìm thấy tệp ${repoPath}`);
   return base64ToUtf8(data.content);
 }
 
+/**
+ * Put (create or update) a single file via GitHub Contents API.
+ * Works natively with Fine-grained PAT (Contents: Read and write), even on empty 0-commit repos.
+ */
+async function ghPutFileBase64(repoPath, base64Content, commitMessage) {
+  const { owner, repo, branch } = state.auth;
+  const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
+
+  let existingSha = null;
+  try {
+    const existing = await ghGetFile(repoPath);
+    if (existing?.sha) existingSha = existing.sha;
+  } catch (err) {
+    if (err.status !== 404 && err.status !== 409) {
+      throw err;
+    }
+  }
+
+  const body = {
+    message: commitMessage,
+    content: base64Content,
+    branch
+  };
+  if (existingSha) body.sha = existingSha;
+
+  return ghFetch(`/repos/${owner}/${repo}/contents/${encodedPath}`, {
+    method: 'PUT',
+    body
+  });
+}
+
 // ============================================================================
-// 1. AUTHENTICATION & REPOSITORY DISCOVERY
+// 1. ĐĂNG NHẬP BẰNG FINE-GRAINED PERSONAL ACCESS TOKEN (localStorage)
 // ============================================================================
 function bindLoginEvents() {
   const toggleBtn = document.getElementById('toggle-token-btn');
   const tokenInput = document.getElementById('login-token');
   const verifyBtn = document.getElementById('verify-token-btn');
-  const createRepoBtn = document.getElementById('create-repo-btn');
   const loginForm = document.getElementById('login-form');
 
   toggleBtn?.addEventListener('click', () => {
@@ -185,129 +216,95 @@ function bindLoginEvents() {
   verifyBtn?.addEventListener('click', async () => {
     const token = tokenInput.value.trim();
     if (!token) {
-      showLoginAlert('Vui lòng dán mã GitHub Personal Access Token vào ô số 1 trước.', 'error');
+      showLoginAlert('Vui lòng dán mã GitHub Fine-grained Token vào ô bên trên trước.', 'error');
       return;
     }
     verifyBtn.disabled = true;
     verifyBtn.textContent = 'Đang kiểm tra...';
     try {
       const user = await ghFetch('/user', {}, token);
-      const repos = await ghFetch('/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator', {}, token);
+      let repos = [];
+      try {
+        repos = await ghFetch('/user/repos?per_page=100&sort=updated', {}, token);
+      } catch (_) {
+        repos = [];
+      }
 
       const datalist = document.getElementById('github-repos-datalist');
-      const writableRepos = Array.isArray(repos)
-        ? repos.filter((r) => !r.permissions || r.permissions.push)
-        : [];
-
-      if (datalist) {
-        datalist.innerHTML = writableRepos
+      if (datalist && Array.isArray(repos)) {
+        datalist.innerHTML = repos
           .map((r) => `<option value="${escapeHtml(r.full_name)}"></option>`)
           .join('');
       }
 
       const repoInput = document.getElementById('login-repo');
       const branchInput = document.getElementById('login-branch');
-      const preferred = writableRepos.find((r) =>
-        /tran-hoa-yen-portfolio|portfolio/i.test(r.name)
-      );
-
-      if (preferred && repoInput && !repoInput.value.trim()) {
-        repoInput.value = preferred.full_name;
-        if (branchInput && preferred.default_branch) {
-          branchInput.value = preferred.default_branch;
+      if (Array.isArray(repos) && repos.length > 0) {
+        const preferred =
+          repos.find((r) => /tran-hoa-yen-portfolio|portfolio/i.test(r.name)) || repos[0];
+        if (preferred && repoInput) {
+          repoInput.value = preferred.full_name;
+          if (branchInput && preferred.default_branch) {
+            branchInput.value = preferred.default_branch;
+          }
         }
-      }
-
-      const quickBox = document.getElementById('quick-create-repo-box');
-      const greeting = document.getElementById('verified-user-greeting');
-      if (greeting) greeting.textContent = `Xác thực thành công (@${user.login})!`;
-      if (quickBox) {
-        const hasExact = writableRepos.some((r) => r.name === 'tran-hoa-yen-portfolio');
-        quickBox.classList.toggle('hidden', hasExact);
+      } else if (repoInput && !repoInput.value.trim()) {
+        repoInput.value = `${user.login || DEFAULT_GITHUB_OWNER}/tran-hoa-yen-portfolio`;
       }
 
       showLoginAlert(
-        `Mã hợp lệ! Xin chào ${user.name || user.login}. Đã tìm thấy ${writableRepos.length} kho lưu trữ có quyền chỉnh sửa.`,
+        `Token hợp lệ! Xác thực tài khoản @${user.login}${
+          repos.length ? ` (đã tự động chọn repo "${repoInput.value}")` : ''
+        }. Bấm "Đăng Nhập Quản Trị" để tiếp tục.`,
         'success'
       );
     } catch (err) {
       showLoginAlert(
-        `Mã Token không hợp lệ hoặc hết hạn (${err.message}). Vui lòng kiểm tra lại.`,
+        `Token không hợp lệ hoặc đã hết hạn (${err.message}). Vui lòng kiểm tra lại Fine-grained Token.`,
         'error'
       );
     } finally {
       verifyBtn.disabled = false;
-      verifyBtn.textContent = 'Kiểm tra mã';
-    }
-  });
-
-  createRepoBtn?.addEventListener('click', async () => {
-    const token = tokenInput.value.trim();
-    if (!token) return;
-    createRepoBtn.disabled = true;
-    createRepoBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Đang tạo kho...`;
-    try {
-      const created = await ghFetch(
-        '/user/repos',
-        {
-          method: 'POST',
-          body: {
-            name: 'tran-hoa-yen-portfolio',
-            description: 'Website Portfolio chính thức của ThS. Đạo diễn Trần Hoà Yên (Static CMS)',
-            private: false,
-            auto_init: true
-          }
-        },
-        token
-      );
-      document.getElementById('login-repo').value = created.full_name;
-      document.getElementById('login-branch').value = created.default_branch || 'main';
-      document.getElementById('quick-create-repo-box')?.classList.add('hidden');
-      showLoginAlert(
-        `Đã khởi tạo kho lưu trữ "${created.full_name}" trên GitHub! Bấm "Đăng Nhập Trang Quản Trị" bên dưới để bắt đầu.`,
-        'success'
-      );
-    } catch (err) {
-      showLoginAlert(
-        `Không thể tạo tự động kho lưu trữ (${err.message}). Nếu dùng Fine-grained Token, bạn hãy tạo kho trên GitHub.com rồi điền tên kho vào ô số 2.`,
-        'error'
-      );
-    } finally {
-      createRepoBtn.disabled = false;
-      createRepoBtn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Tạo tự động kho tran-hoa-yen-portfolio`;
+      verifyBtn.textContent = 'Tự nhận diện Repo';
     }
   });
 
   loginForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const token = tokenInput.value.trim();
-    const repoFull = document.getElementById('login-repo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+    const repoFull = document
+      .getElementById('login-repo')
+      .value.trim()
+      .replace(/^https?:\/\/github\.com\//i, '')
+      .replace(/\.git$/i, '')
+      .replace(/^\/+|\/+$/g, '');
     const branch = document.getElementById('login-branch').value.trim() || 'main';
-    const remember = document.getElementById('login-remember').checked;
 
     const parts = repoFull.split('/');
     if (parts.length !== 2 || !parts[0] || !parts[1]) {
-      showLoginAlert('Định dạng kho lưu trữ phải là "ten-tai-khoan/ten-repo" (ví dụ: yentran/tran-hoa-yen-portfolio).', 'error');
+      showLoginAlert(
+        `Định dạng Repository cần viết theo mẫu "${DEFAULT_GITHUB_REPO}".`,
+        'error'
+      );
       return;
     }
 
     const submitBtn = document.getElementById('login-submit-btn');
     submitBtn.disabled = true;
-    submitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Đang xác thực quyền quản trị...</span>`;
+    submitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Đang kết nối GitHub API...</span>`;
 
     try {
       await authenticateAndEnter({
         token,
         owner: parts[0],
         repo: parts[1],
-        branch,
-        remember
+        branch
       });
     } catch (err) {
       showLoginAlert(err.message, 'error');
     } finally {
       submitBtn.disabled = false;
-      submitBtn.innerHTML = `<i class="fa-solid fa-shield-halved"></i><span>Đăng Nhập Trang Quản Trị</span>`;
+      submitBtn.innerHTML = `<i class="fa-solid fa-shield-halved"></i><span>Đăng Nhập Quản Trị (/admin)</span>`;
     }
   });
 }
@@ -324,7 +321,7 @@ function showLoginAlert(msg, type = 'error') {
 }
 
 async function tryRestoreSession() {
-  const raw = localStorage.getItem(STORAGE_KEY_LOCAL) || sessionStorage.getItem(STORAGE_KEY_SESSION);
+  const raw = localStorage.getItem(STORAGE_KEY_LOCAL);
   if (!raw) return;
   try {
     const saved = JSON.parse(raw);
@@ -332,22 +329,24 @@ async function tryRestoreSession() {
     document.getElementById('login-token').value = saved.token;
     document.getElementById('login-repo').value = `${saved.owner}/${saved.repo}`;
     document.getElementById('login-branch').value = saved.branch || 'main';
-    await authenticateAndEnter({
-      ...saved,
-      remember: Boolean(localStorage.getItem(STORAGE_KEY_LOCAL))
-    });
+    await authenticateAndEnter(saved);
   } catch (_) {
     localStorage.removeItem(STORAGE_KEY_LOCAL);
-    sessionStorage.removeItem(STORAGE_KEY_SESSION);
   }
 }
 
-async function authenticateAndEnter({ token, owner, repo, branch, remember }) {
+async function authenticateAndEnter({ token, owner, repo, branch }) {
   const user = await ghFetch('/user', {}, token);
-  const repoInfo = await ghFetch(`/repos/${owner}/${repo}`, {}, token);
-
-  if (repoInfo.permissions && repoInfo.permissions.push === false) {
-    throw new Error(`Tài khoản @${user.login} không có quyền ghi (Write/Push) vào kho ${owner}/${repo}.`);
+  let repoInfo = null;
+  try {
+    repoInfo = await ghFetch(`/repos/${owner}/${repo}`, {}, token);
+  } catch (err) {
+    if (err.status === 404) {
+      throw new Error(
+        `Không tìm thấy hoặc Token chưa được cấp quyền truy cập vào repository "${owner}/${repo}". Hãy kiểm tra tên repo hoặc quyền Repository access của Fine-grained Token.`
+      );
+    }
+    throw err;
   }
 
   const effectiveBranch = branch || repoInfo.default_branch || 'main';
@@ -363,14 +362,11 @@ async function authenticateAndEnter({ token, owner, repo, branch, remember }) {
     }
   };
 
-  const payload = JSON.stringify({ token, owner, repo, branch: effectiveBranch });
-  if (remember) {
-    localStorage.setItem(STORAGE_KEY_LOCAL, payload);
-    sessionStorage.removeItem(STORAGE_KEY_SESSION);
-  } else {
-    sessionStorage.setItem(STORAGE_KEY_SESSION, payload);
-    localStorage.removeItem(STORAGE_KEY_LOCAL);
-  }
+  // Persist strictly in browser localStorage (never hardcoded in source)
+  localStorage.setItem(
+    STORAGE_KEY_LOCAL,
+    JSON.stringify({ token, owner, repo, branch: effectiveBranch })
+  );
 
   // Update header UI
   const avatar = document.getElementById('gh-user-avatar');
@@ -393,11 +389,10 @@ async function authenticateAndEnter({ token, owner, repo, branch, remember }) {
 
 function logoutAdmin() {
   if (countPendingChanges() > 0) {
-    const ok = confirm('Bạn đang có thay đổi chưa xuất bản. Bạn có chắc muốn đăng xuất không?');
+    const ok = confirm('Bạn đang có thay đổi chưa xuất bản. Bạn vẫn muốn đăng xuất?');
     if (!ok) return;
   }
   localStorage.removeItem(STORAGE_KEY_LOCAL);
-  sessionStorage.removeItem(STORAGE_KEY_SESSION);
   state.auth = null;
   resetDirtyTracking();
   document.getElementById('dashboard-screen').classList.add('hidden');
@@ -406,56 +401,37 @@ function logoutAdmin() {
 }
 
 // ============================================================================
-// LOAD ALL CMS CONTENT (FROM GITHUB OR LOCAL FALLBACK IF NEW REPO)
+// LOAD CMS CONTENT FROM GITHUB (content/projects.json, posts.json, profile.json)
 // ============================================================================
 async function loadAllWorkspaceData() {
   resetDirtyTracking();
-  state.postBodies.clear();
   state.needsBootstrap = false;
-
-  showToast('Đang tải dữ liệu nội dung từ GitHub...', 'info');
 
   let loadedFromGitHub = false;
   try {
-    const [projTxt, profTxt, postsTxt] = await Promise.all([
+    const [projTxt, postsTxt, profTxt] = await Promise.all([
       ghGetFileText('content/projects.json'),
-      ghGetFileText('content/profile.json'),
-      ghGetFileText('content/posts/index.json')
+      ghGetFileText('content/posts.json'),
+      ghGetFileText('content/profile.json')
     ]);
     state.projectsDoc = JSON.parse(projTxt);
-    state.profileDoc = JSON.parse(profTxt);
     state.postsDoc = JSON.parse(postsTxt);
+    state.profileDoc = JSON.parse(profTxt);
     loadedFromGitHub = true;
-  } catch (err) {
-    // Fallback to current live website content/ files if GitHub repo hasn't been initialized yet
+  } catch (_) {
+    // Fallback to live website content/*.json if GitHub repo is newly created
     state.needsBootstrap = true;
-    const [projRes, profRes, postsRes] = await Promise.all([
+    const [projRes, postsRes, profRes] = await Promise.all([
       fetch(`/content/projects.json?t=${Date.now()}`).then((r) => r.json()),
-      fetch(`/content/profile.json?t=${Date.now()}`).then((r) => r.json()),
-      fetch(`/content/posts/index.json?t=${Date.now()}`).then((r) => r.json())
+      fetch(`/content/posts.json?t=${Date.now()}`).then((r) => r.json()),
+      fetch(`/content/profile.json?t=${Date.now()}`).then((r) => r.json())
     ]);
     state.projectsDoc = projRes;
-    state.profileDoc = profRes;
     state.postsDoc = postsRes;
+    state.profileDoc = profRes;
   }
 
   document.getElementById('bootstrap-banner')?.classList.toggle('hidden', !state.needsBootstrap);
-
-  // Preload post markdown bodies
-  const posts = state.postsDoc?.posts || [];
-  await Promise.all(
-    posts.map(async (p) => {
-      const filePath = p.file || `content/posts/${p.slug}.md`;
-      try {
-        const raw = loadedFromGitHub
-          ? await ghGetFileText(filePath)
-          : await fetch(`/${filePath}?t=${Date.now()}`).then((r) => r.text());
-        state.postBodies.set(p.slug, stripFrontmatter(raw));
-      } catch (_) {
-        state.postBodies.set(p.slug, p.excerpt || '');
-      }
-    })
-  );
 
   await loadMediaLibrary();
   renderProjectsAdmin();
@@ -465,9 +441,9 @@ async function loadAllWorkspaceData() {
   loadRecentCommits();
 
   if (loadedFromGitHub) {
-    showToast('Đã đồng bộ dữ liệu mới nhất từ GitHub!', 'success');
+    showToast('Đã nạp dữ liệu mới nhất từ GitHub repository!', 'success');
   } else {
-    showToast('Kho GitHub mới: Đã nạp dữ liệu mẫu từ website hiện tại.', 'info');
+    showToast('Repository mới: Bấm "Khởi tạo mã nguồn lên GitHub" để đồng bộ lần đầu.', 'info');
   }
 }
 
@@ -487,33 +463,16 @@ async function loadMediaLibrary() {
             publicPath: `/public/images/uploads/${f.name}`,
             previewUrl: f.download_url || `/public/images/uploads/${f.name}`,
             size: f.size || 0,
-            sha: f.sha,
-            isPending: false
+            sha: f.sha
           });
         }
       }
     }
   } catch (_) {
-    // Directory doesn't exist on GitHub yet
+    // Folder not created on GitHub yet
   }
 
-  // Merge pending uploads & exclude pending deletions
-  const merged = items.filter((it) => !state.dirty.filesDeleted.has(it.path));
-  for (const [path, up] of state.dirty.uploadsAdded.entries()) {
-    const existingIdx = merged.findIndex((m) => m.path === path);
-    const entry = {
-      name: up.name,
-      path,
-      publicPath: `/${path}`,
-      previewUrl: up.dataUrl,
-      size: up.size,
-      isPending: true
-    };
-    if (existingIdx >= 0) merged[existingIdx] = entry;
-    else merged.unshift(entry);
-  }
-
-  state.mediaFiles = merged;
+  state.mediaFiles = items;
   renderMediaGrid();
   updateCountsAndSyncPill();
 }
@@ -532,7 +491,7 @@ function bindNavigationEvents() {
   document.getElementById('mobile-logout-btn')?.addEventListener('click', logoutAdmin);
 
   document.getElementById('discard-changes-btn')?.addEventListener('click', async () => {
-    if (!confirm('Hủy toàn bộ các chỉnh sửa chưa xuất bản và tải lại dữ liệu gốc từ GitHub?')) return;
+    if (!confirm('Hủy các thay đổi chưa lưu và tải lại dữ liệu gốc từ GitHub?')) return;
     await loadAllWorkspaceData();
   });
 
@@ -545,7 +504,7 @@ function switchTab(tabId) {
     btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
   });
 
-  ['projects', 'posts', 'profile', 'media', 'settings'].forEach((id) => {
+  ['projects', 'posts', 'media', 'profile', 'settings'].forEach((id) => {
     const sec = document.getElementById(`tab-${id}`);
     if (sec) sec.classList.toggle('hidden', id !== tabId);
   });
@@ -555,44 +514,29 @@ function switchTab(tabId) {
 
 function resetDirtyTracking() {
   state.dirty.projects = false;
+  state.dirty.posts = false;
   state.dirty.profile = false;
-  state.dirty.postsIndex = false;
-  state.dirty.postsChanged.clear();
-  state.dirty.filesDeleted.clear();
-  state.dirty.uploadsAdded.clear();
   updateCountsAndSyncPill();
 }
 
 function countPendingChanges() {
   let count = 0;
   if (state.dirty.projects) count++;
+  if (state.dirty.posts) count++;
   if (state.dirty.profile) count++;
-  if (state.dirty.postsIndex) count++;
-  count += state.dirty.postsChanged.size;
-  count += state.dirty.uploadsAdded.size;
-  count += state.dirty.filesDeleted.size;
   return count;
 }
 
 function describePendingChanges() {
   const lines = [];
   if (state.dirty.projects) {
-    lines.push(`Cập nhật danh sách Dự án & Tác phẩm (${state.projectsDoc?.projects?.length || 0} chương trình)`);
+    lines.push(`content/projects.json — Danh sách Dự án & Tác phẩm (${state.projectsDoc?.projects?.length || 0} dự án)`);
+  }
+  if (state.dirty.posts) {
+    lines.push(`content/posts.json — Danh sách Bài viết & Chia sẻ (${state.postsDoc?.posts?.length || 0} bài viết)`);
   }
   if (state.dirty.profile) {
-    lines.push('Cập nhật Tiểu sử, Hồ sơ & Thông tin liên hệ (content/profile.json)');
-  }
-  for (const slug of state.dirty.postsChanged) {
-    lines.push(`Bài viết: content/posts/${slug}.md`);
-  }
-  if (state.dirty.postsIndex && !state.dirty.postsChanged.size) {
-    lines.push('Cập nhật danh mục Bài viết / Góc chia sẻ (content/posts/index.json)');
-  }
-  for (const [path] of state.dirty.uploadsAdded) {
-    lines.push(`Tải ảnh mới: ${path}`);
-  }
-  for (const path of state.dirty.filesDeleted) {
-    lines.push(`Xóa tệp: ${path}`);
+    lines.push('content/profile.json — Thông tin Cá nhân, Tiểu sử & Liên hệ');
   }
   return lines;
 }
@@ -611,7 +555,7 @@ function updateCountsAndSyncPill() {
     if (changes > 0) {
       pill.className =
         'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-950/80 text-gold-light border border-gold/50';
-      pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gold animate-pulse"></span><span>${changes} thay đổi chờ xuất bản</span>`;
+      pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gold animate-pulse"></span><span>${changes} tệp JSON chờ xuất bản</span>`;
     } else {
       pill.className =
         'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/30';
@@ -625,7 +569,7 @@ function updateCountsAndSyncPill() {
 }
 
 // ============================================================================
-// 2. QUẢN LÝ DỰ ÁN & TÁC PHẨM (TAB 1)
+// TAB 1: QUẢN LÝ DỰ ÁN & TÁC PHẨM (content/projects.json)
 // ============================================================================
 function bindProjectsEvents() {
   document.getElementById('project-search-input')?.addEventListener('input', renderProjectsAdmin);
@@ -642,15 +586,13 @@ function bindProjectsEvents() {
     showToast('Đã đánh lại mã số thứ tự #01 → #' + String(list.length).padStart(2, '0'), 'success');
   });
 
-  document.getElementById('add-project-btn')?.addEventListener('click', () => {
-    openProjectEditor(null);
-  });
-
+  document.getElementById('add-project-btn')?.addEventListener('click', () => openProjectEditor(null));
   document.getElementById('close-project-editor-btn')?.addEventListener('click', closeProjectEditor);
   document.getElementById('cancel-project-editor-btn')?.addEventListener('click', closeProjectEditor);
 
   document.getElementById('proj-edit-image')?.addEventListener('input', (e) => {
-    document.getElementById('proj-edit-img-preview').src = resolveAdminPreviewUrl(e.target.value) || EMPTY_GIF;
+    document.getElementById('proj-edit-img-preview').src =
+      resolveAdminPreviewUrl(e.target.value) || EMPTY_GIF;
   });
 
   document.getElementById('proj-upload-img-btn')?.addEventListener('click', () => {
@@ -715,7 +657,7 @@ function renderProjectsAdmin() {
   if (!filtered.length) {
     container.innerHTML = `
       <div class="p-10 rounded-2xl bg-slateDark border border-white/[0.06] text-center text-xs text-[#8E96A8]">
-        Không tìm thấy tác phẩm nào phù hợp bộ lọc.
+        Không tìm thấy dự án nào phù hợp bộ lọc.
       </div>
     `;
     return;
@@ -734,7 +676,7 @@ function renderProjectsAdmin() {
         <div class="flex items-center gap-3.5 min-w-0 flex-1">
           ${
             canDrag
-              ? `<span class="text-[#6E7687] hover:text-gold cursor-grab shrink-0 px-1" title="Kéo thả để đổi vị trí"><i class="fa-solid fa-grip-vertical"></i></span>`
+              ? `<span class="text-[#6E7687] hover:text-gold cursor-grab shrink-0 px-1" title="Kéo thả để sắp xếp"><i class="fa-solid fa-grip-vertical"></i></span>`
               : ''
           }
           <img src="${escapeHtml(thumb)}" alt="" class="w-16 h-12 rounded-lg object-cover bg-obsidian border border-white/10 shrink-0" />
@@ -758,7 +700,7 @@ function renderProjectsAdmin() {
           <button type="button" onclick="openProjectEditor(${Number(proj.id)})" class="px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/35 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold transition-colors cursor-pointer">
             <i class="fa-regular fa-pen-to-square mr-1"></i>Sửa
           </button>
-          <button type="button" onclick="deleteProject(${Number(proj.id)})" class="px-2.5 py-1.5 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-red-300 text-xs cursor-pointer" title="Xóa tác phẩm">
+          <button type="button" onclick="deleteProject(${Number(proj.id)})" class="px-2.5 py-1.5 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-red-300 text-xs cursor-pointer" title="Xóa dự án">
             <i class="fa-regular fa-trash-can"></i>
           </button>
         </div>
@@ -781,17 +723,12 @@ function renderProjectsAdmin() {
         e.preventDefault();
         row.classList.add('drag-target');
       });
-      row.addEventListener('dragleave', () => {
-        row.classList.remove('drag-target');
-      });
+      row.addEventListener('dragleave', () => row.classList.remove('drag-target'));
       row.addEventListener('drop', (e) => {
         e.preventDefault();
         row.classList.remove('drag-target');
         const targetIdx = Number(row.getAttribute('data-idx'));
-        if (
-          state.dragSourceProjectIdx !== null &&
-          state.dragSourceProjectIdx !== targetIdx
-        ) {
+        if (state.dragSourceProjectIdx !== null && state.dragSourceProjectIdx !== targetIdx) {
           const list = state.projectsDoc.projects;
           const [moved] = list.splice(state.dragSourceProjectIdx, 1);
           list.splice(targetIdx, 0, moved);
@@ -820,13 +757,13 @@ window.deleteProject = function deleteProject(projectId) {
   const list = state.projectsDoc?.projects || [];
   const proj = list.find((p) => Number(p.id) === Number(projectId));
   if (!proj) return;
-  if (!confirm(`Bạn có chắc chắn muốn xóa chương trình "${proj.title}" không?`)) return;
+  if (!confirm(`Bạn có chắc chắn muốn xóa dự án "${proj.title}" không?`)) return;
 
   state.projectsDoc.projects = list.filter((p) => Number(p.id) !== Number(projectId));
   state.dirty.projects = true;
   renderProjectsAdmin();
   updateCountsAndSyncPill();
-  showToast(`Đã xóa "${proj.title}" (Bấm "Lưu & Xuất bản" để áp dụng lên web).`, 'info');
+  showToast(`Đã xóa "${proj.title}" (Bấm "Lưu & Xuất bản" để cập nhật lên GitHub).`, 'info');
 };
 
 window.openProjectEditor = function openProjectEditor(projectId) {
@@ -834,14 +771,13 @@ window.openProjectEditor = function openProjectEditor(projectId) {
   const list = state.projectsDoc?.projects || [];
   const existing = projectId !== null ? list.find((p) => Number(p.id) === Number(projectId)) : null;
 
-  setText('project-modal-heading', existing ? 'Chỉnh sửa Tác phẩm' : 'Thêm Chương trình / Tác phẩm Mới');
+  setText('project-modal-heading', existing ? 'Chỉnh sửa Dự án & Tác phẩm' : 'Thêm Dự án / Chương trình Mới');
 
   document.getElementById('proj-edit-id').value = existing ? String(existing.id) : '';
   document.getElementById('proj-edit-title').value = existing?.title || '';
   document.getElementById('proj-edit-code').value =
     existing?.code || String(list.length + 1).padStart(2, '0');
-  document.getElementById('proj-edit-category').value =
-    existing?.category || 'cau-truyen-hinh';
+  document.getElementById('proj-edit-category').value = existing?.category || 'cau-truyen-hinh';
   document.getElementById('proj-edit-role').value = existing?.role || '';
   document.getElementById('proj-edit-org').value = existing?.organization || '';
   document.getElementById('proj-edit-format').value = existing?.format || '';
@@ -866,7 +802,7 @@ function saveProjectFromEditor() {
   const title = document.getElementById('proj-edit-title').value.trim();
   const role = document.getElementById('proj-edit-role').value.trim();
   if (!title || !role) {
-    showToast('Vui lòng nhập Tên chương trình và Vai trò đảm nhiệm.', 'error');
+    showToast('Vui lòng nhập Tiêu đề dự án và Vai trò đạo diễn.', 'error');
     return;
   }
 
@@ -916,11 +852,11 @@ function saveProjectFromEditor() {
   closeProjectEditor();
   renderProjectsAdmin();
   updateCountsAndSyncPill();
-  showToast('Đã lưu thông tin tác phẩm! Bấm "Lưu & Xuất bản" để đẩy lên website.', 'success');
+  showToast('Đã lưu dự án! Bấm "Lưu & Xuất bản" để commit lên GitHub.', 'success');
 }
 
 // ============================================================================
-// 3. QUẢN LÝ BÀI VIẾT / GÓC CHIA SẺ (TAB 2)
+// TAB 2: QUẢN LÝ BÀI VIẾT & CHIA SẺ (content/posts.json)
 // ============================================================================
 function bindPostsEvents() {
   document.getElementById('new-post-btn')?.addEventListener('click', () => openPostEditor(null));
@@ -964,7 +900,6 @@ function bindPostsEvents() {
     });
   });
 
-  // Write / Preview switch
   const writeBtn = document.getElementById('editor-mode-write');
   const prevBtn = document.getElementById('editor-mode-preview');
   const toolbar = document.getElementById('md-toolbar');
@@ -987,7 +922,6 @@ function bindPostsEvents() {
     previewBox.classList.remove('hidden');
   });
 
-  // Formatting buttons
   document.querySelectorAll('#md-toolbar [data-md]').forEach((btn) => {
     btn.addEventListener('click', () => applyMarkdownFormat(btn.getAttribute('data-md')));
   });
@@ -1007,7 +941,7 @@ function renderPostsAdmin() {
   if (!posts.length) {
     container.innerHTML = `
       <div class="p-10 rounded-2xl bg-slateDark border border-white/[0.06] text-center text-xs text-[#8E96A8]">
-        Chưa có bài viết nào. Hãy bấm <strong>“Viết bài chia sẻ mới”</strong> để khởi tạo bài viết đầu tiên!
+        Chưa có bài viết nào. Bấm <strong>“Soạn bài viết mới”</strong> để tạo bài chia sẻ đầu tiên!
       </div>
     `;
     return;
@@ -1044,7 +978,7 @@ function renderPostsAdmin() {
             <i class="fa-solid fa-arrow-down"></i>
           </button>
           <button type="button" onclick="openPostEditor('${escapeHtml(p.slug)}')" class="px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/35 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold transition-colors cursor-pointer">
-            <i class="fa-regular fa-pen-to-square mr-1"></i>Soạn thảo
+            <i class="fa-regular fa-pen-to-square mr-1"></i>Sửa bài
           </button>
           <button type="button" onclick="deletePost('${escapeHtml(p.slug)}')" class="px-2.5 py-1.5 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-red-300 text-xs cursor-pointer" title="Xóa bài viết">
             <i class="fa-regular fa-trash-can"></i>
@@ -1063,7 +997,7 @@ window.movePost = function movePost(idx, delta) {
   const tmp = list[idx];
   list[idx] = list[target];
   list[target] = tmp;
-  state.dirty.postsIndex = true;
+  state.dirty.posts = true;
   renderPostsAdmin();
   updateCountsAndSyncPill();
 };
@@ -1075,14 +1009,11 @@ window.deletePost = function deletePost(slug) {
   if (!confirm(`Xóa bài viết "${post.title}"?`)) return;
 
   state.postsDoc.posts = list.filter((p) => p.slug !== slug);
-  state.postBodies.delete(slug);
-  state.dirty.postsChanged.delete(slug);
-  state.dirty.filesDeleted.add(post.file || `content/posts/${slug}.md`);
-  state.dirty.postsIndex = true;
+  state.dirty.posts = true;
 
   renderPostsAdmin();
   updateCountsAndSyncPill();
-  showToast(`Đã xóa bài viết "${post.title}".`, 'info');
+  showToast(`Đã xóa bài viết "${post.title}" (Bấm "Lưu & Xuất bản" để cập nhật).`, 'info');
 };
 
 window.openPostEditor = function openPostEditor(slug) {
@@ -1102,11 +1033,8 @@ window.openPostEditor = function openPostEditor(slug) {
   document.getElementById('post-cover-preview').src =
     resolveAdminPreviewUrl(existing?.coverImage) || EMPTY_GIF;
   document.getElementById('post-excerpt-input').value = existing?.excerpt || '';
-  document.getElementById('post-body-input').value = existing
-    ? state.postBodies.get(existing.slug) || ''
-    : '';
+  document.getElementById('post-body-input').value = existing?.content || '';
 
-  // Reset write tab
   document.getElementById('editor-mode-write')?.click();
 
   document.getElementById('posts-list-view').classList.add('hidden');
@@ -1121,7 +1049,7 @@ function showPostsListView() {
 function savePostFromEditor() {
   const title = document.getElementById('post-title-input').value.trim();
   let slug = slugifyVietnamese(document.getElementById('post-slug-input').value.trim() || title);
-  const body = document.getElementById('post-body-input').value.trim();
+  const content = document.getElementById('post-body-input').value.trim();
 
   if (!title || !slug) {
     showToast('Vui lòng nhập Tiêu đề bài viết.', 'error');
@@ -1136,7 +1064,12 @@ function savePostFromEditor() {
     slug = `${slug}-${Date.now().toString().slice(-4)}`;
   }
 
-  const meta = {
+  const existing = state.editingPostOriginalSlug
+    ? posts.find((p) => p.slug === state.editingPostOriginalSlug)
+    : null;
+
+  const entry = {
+    id: existing?.id || posts.reduce((m, p) => Math.max(m, Number(p.id) || 0), 0) + 1,
     slug,
     title,
     date: document.getElementById('post-date-input').value || new Date().toISOString().slice(0, 10),
@@ -1146,49 +1079,22 @@ function savePostFromEditor() {
       document.getElementById('post-cover-input').value.trim() ||
       'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=85',
     excerpt: document.getElementById('post-excerpt-input').value.trim(),
-    file: `content/posts/${slug}.md`,
-    published: document.getElementById('post-published-input').value !== 'false'
+    published: document.getElementById('post-published-input').value !== 'false',
+    content
   };
 
   if (state.editingPostOriginalSlug) {
     const idx = posts.findIndex((p) => p.slug === state.editingPostOriginalSlug);
-    if (idx >= 0) posts[idx] = meta;
-    if (state.editingPostOriginalSlug !== slug) {
-      state.postBodies.delete(state.editingPostOriginalSlug);
-      state.dirty.postsChanged.delete(state.editingPostOriginalSlug);
-      state.dirty.filesDeleted.add(`content/posts/${state.editingPostOriginalSlug}.md`);
-    }
+    if (idx >= 0) posts[idx] = entry;
   } else {
-    posts.unshift(meta);
+    posts.unshift(entry);
   }
 
-  state.postBodies.set(slug, body);
-  state.dirty.postsChanged.add(slug);
-  state.dirty.filesDeleted.delete(`content/posts/${slug}.md`);
-  state.dirty.postsIndex = true;
-
+  state.dirty.posts = true;
   showPostsListView();
   renderPostsAdmin();
   updateCountsAndSyncPill();
-  showToast('Đã lưu bài viết! Bấm "Lưu & Xuất bản" ở góc phải để đăng lên website.', 'success');
-}
-
-function buildMarkdownFileWithFrontmatter(meta, body) {
-  const escYaml = (v) => String(v || '').replace(/"/g, '\\"');
-  return [
-    '---',
-    `title: "${escYaml(meta.title)}"`,
-    `slug: "${escYaml(meta.slug)}"`,
-    `date: "${escYaml(meta.date)}"`,
-    `category: "${escYaml(meta.category)}"`,
-    `readTime: "${escYaml(meta.readTime)}"`,
-    `coverImage: "${escYaml(meta.coverImage)}"`,
-    `excerpt: "${escYaml(meta.excerpt)}"`,
-    `published: ${meta.published !== false}`,
-    '---',
-    '',
-    body || ''
-  ].join('\n');
+  showToast('Đã lưu bài viết! Bấm "Lưu & Xuất bản" để đẩy lên GitHub.', 'success');
 }
 
 function applyMarkdownFormat(type) {
@@ -1223,7 +1129,342 @@ function insertAtCursor(ta, text) {
 }
 
 // ============================================================================
-// 4. QUẢN LÝ TIỂU SỬ & HỒ SƠ CÁ NHÂN (TAB 3)
+// TAB 3: THƯ VIỆN ẢNH — UPLOAD THẲNG LÊN public/images/uploads/ TRÊN GITHUB
+// ============================================================================
+function bindMediaEvents() {
+  const dropzone = document.getElementById('media-dropzone');
+  const fileInput = document.getElementById('media-file-input');
+
+  dropzone?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('drag-over');
+  });
+  dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone?.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    if (e.dataTransfer?.files?.length) {
+      await uploadImageFilesDirectlyToGitHub(e.dataTransfer.files);
+    }
+  });
+
+  fileInput?.addEventListener('change', async (e) => {
+    if (e.target.files?.length) {
+      await uploadImageFilesDirectlyToGitHub(e.target.files);
+      fileInput.value = '';
+    }
+  });
+
+  document.getElementById('refresh-media-btn')?.addEventListener('click', loadMediaLibrary);
+
+  const singleInput = document.getElementById('quick-single-file-input');
+  singleInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    singleInput.value = '';
+    if (!file) return;
+    const uploaded = await uploadImageFilesDirectlyToGitHub([file]);
+    if (uploaded.length && typeof state.quickUploadCallback === 'function') {
+      state.quickUploadCallback(uploaded[0].publicPath, uploaded[0].previewUrl);
+    }
+    state.quickUploadCallback = null;
+  });
+
+  document.getElementById('close-media-picker-btn')?.addEventListener('click', () => {
+    document.getElementById('media-picker-modal').classList.add('hidden');
+  });
+
+  const pickerUpload = document.getElementById('picker-upload-input');
+  pickerUpload?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    pickerUpload.value = '';
+    if (!file) return;
+    const uploaded = await uploadImageFilesDirectlyToGitHub([file]);
+    if (uploaded.length && typeof state.mediaPickerCallback === 'function') {
+      state.mediaPickerCallback(uploaded[0].publicPath, uploaded[0].previewUrl);
+      document.getElementById('media-picker-modal').classList.add('hidden');
+    }
+  });
+}
+
+function triggerQuickSingleUpload(callback) {
+  state.quickUploadCallback = callback;
+  document.getElementById('quick-single-file-input')?.click();
+}
+
+function openMediaPicker(callback) {
+  state.mediaPickerCallback = callback;
+  const grid = document.getElementById('media-picker-grid');
+  if (grid) {
+    if (!state.mediaFiles.length) {
+      grid.innerHTML = `
+        <div class="col-span-full py-10 text-center text-xs text-[#8E96A8]">
+          Thư mục <code>public/images/uploads/</code> chưa có ảnh nào. Hãy bấm <strong>“Upload ảnh mới”</strong> ở góc trên!
+        </div>
+      `;
+    } else {
+      grid.innerHTML = state.mediaFiles
+        .map(
+          (m) => `
+          <button
+            type="button"
+            data-pick-path="${escapeHtml(m.publicPath)}"
+            class="group rounded-xl overflow-hidden bg-obsidian border border-white/10 hover:border-gold text-left transition-all cursor-pointer flex flex-col"
+          >
+            <div class="aspect-square w-full bg-black overflow-hidden">
+              <img src="${escapeHtml(m.previewUrl)}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+            </div>
+            <div class="p-2 text-[11px] text-[#C8CDD8] truncate w-full">${escapeHtml(m.name)}</div>
+          </button>
+        `
+        )
+        .join('');
+
+      grid.querySelectorAll('[data-pick-path]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.getAttribute('data-pick-path');
+          const found = state.mediaFiles.find((x) => x.publicPath === p);
+          if (typeof state.mediaPickerCallback === 'function') {
+            state.mediaPickerCallback(p, found?.previewUrl || p);
+          }
+          document.getElementById('media-picker-modal').classList.add('hidden');
+        });
+      });
+    }
+  }
+  document.getElementById('media-picker-modal').classList.remove('hidden');
+}
+
+/**
+ * Upload selected image file(s) directly to public/images/uploads/ on GitHub repository.
+ */
+async function uploadImageFilesDirectlyToGitHub(fileList) {
+  const shouldOptimize = document.getElementById('media-optimize-toggle')?.checked !== false;
+  const progressBox = document.getElementById('media-upload-progress');
+  const progressText = document.getElementById('media-upload-progress-text');
+  const uploadedResults = [];
+
+  const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+  if (!files.length) {
+    showToast('Vui lòng chọn tệp định dạng hình ảnh (.jpg, .png, .webp, .svg).', 'error');
+    return [];
+  }
+
+  progressBox?.classList.remove('hidden');
+
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (progressText) {
+        progressText.textContent = `Đang xử lý & upload (${i + 1}/${files.length}): ${file.name}...`;
+      }
+
+      const processed = await prepareImageForUpload(file, shouldOptimize);
+      const repoPath = `public/images/uploads/${processed.filename}`;
+
+      const putRes = await ghPutFileBase64(
+        repoPath,
+        processed.base64,
+        `Upload ảnh mới: ${repoPath}`
+      );
+
+      const entry = {
+        name: processed.filename,
+        path: repoPath,
+        publicPath: `/${repoPath}`,
+        previewUrl: processed.dataUrl || putRes?.content?.download_url || `/${repoPath}`,
+        size: processed.size,
+        sha: putRes?.content?.sha || null
+      };
+
+      const existingIdx = state.mediaFiles.findIndex((m) => m.path === repoPath);
+      if (existingIdx >= 0) state.mediaFiles[existingIdx] = entry;
+      else state.mediaFiles.unshift(entry);
+
+      uploadedResults.push(entry);
+    }
+
+    renderMediaGrid();
+    updateCountsAndSyncPill();
+    loadRecentCommits();
+    showToast(
+      `Đã upload trực tiếp ${uploadedResults.length} ảnh lên public/images/uploads/ trên GitHub!`,
+      'success'
+    );
+  } catch (err) {
+    showToast(`Lỗi upload ảnh lên GitHub: ${err.message}`, 'error');
+  } finally {
+    progressBox?.classList.add('hidden');
+  }
+
+  return uploadedResults;
+}
+
+async function prepareImageForUpload(file, optimize = true) {
+  const rawBaseName = file.name.replace(/\.[^.]+$/, '');
+  const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const safeBase = slugifyVietnamese(rawBaseName) || `anh-${Date.now()}`;
+
+  const isSvgOrGif = /svg|gif/i.test(file.type) || rawExt === 'svg' || rawExt === 'gif';
+  if (!optimize || isSvgOrGif) {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const b64 = bytesToBase64(bytes);
+    const mime = file.type || 'image/jpeg';
+    return {
+      filename: `${safeBase}.${rawExt}`,
+      base64: b64,
+      dataUrl: `data:${mime};base64,${b64}`,
+      size: bytes.byteLength
+    };
+  }
+
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Không thể đọc dữ liệu ảnh'));
+      el.src = bitmapUrl;
+    });
+
+    const maxDim = 1920;
+    let { width, height } = img;
+    if (width > maxDim || height > maxDim) {
+      if (width >= height) {
+        height = Math.round((height * maxDim) / width);
+        width = maxDim;
+      } else {
+        width = Math.round((width * maxDim) / height);
+        height = maxDim;
+      }
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const keepPng = file.type === 'image/png';
+    const outMime = keepPng ? 'image/png' : 'image/jpeg';
+    const outExt = keepPng ? 'png' : 'jpg';
+    const dataUrl = canvas.toDataURL(outMime, keepPng ? undefined : 0.88);
+    const b64 = dataUrl.split(',')[1];
+    const approxBytes = Math.round((b64.length * 3) / 4);
+
+    return {
+      filename: `${safeBase}.${outExt}`,
+      base64: b64,
+      dataUrl,
+      size: approxBytes
+    };
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
+}
+
+function renderMediaGrid() {
+  const grid = document.getElementById('media-grid');
+  if (!grid) return;
+
+  if (!state.mediaFiles.length) {
+    grid.innerHTML = `
+      <div class="col-span-full p-10 rounded-2xl bg-slateDark border border-white/[0.06] text-center text-xs text-[#8E96A8]">
+        Thư mục <code>public/images/uploads/</code> trên GitHub hiện chưa có hình ảnh nào. Hãy chọn ảnh từ máy tính để upload ngay!
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = state.mediaFiles
+    .map((m) => {
+      const kb = m.size ? `${Math.max(1, Math.round(m.size / 1024))} KB` : '';
+      return `
+      <div class="rounded-2xl bg-slateDark border border-white/[0.08] hover:border-gold/40 overflow-hidden flex flex-col justify-between group">
+        <div class="relative aspect-square bg-obsidian overflow-hidden">
+          <img src="${escapeHtml(m.previewUrl)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />
+        </div>
+        <div class="p-3 space-y-2">
+          <div>
+            <p class="text-xs font-semibold text-ivory truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</p>
+            <p class="text-[10px] text-[#7C8496] font-mono truncate">${escapeHtml(kb)}</p>
+          </div>
+          <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-white/[0.06]">
+            <button type="button" onclick="copyMediaPath('${escapeHtml(m.publicPath)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-[#C8CDD8] hover:text-gold-light cursor-pointer">
+              <i class="fa-regular fa-copy mr-1"></i>Copy link
+            </button>
+            <button type="button" onclick="setAsHeroPortrait('${escapeHtml(m.publicPath)}')" title="Đặt làm ảnh Chân dung Hero" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-gold cursor-pointer">
+              <i class="fa-regular fa-user"></i>
+            </button>
+            <button type="button" onclick="deleteMediaFile('${escapeHtml(m.path)}')" title="Xóa ảnh trên GitHub" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-[11px] text-red-300 cursor-pointer">
+              <i class="fa-regular fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    })
+    .join('');
+}
+
+window.copyMediaPath = async function copyMediaPath(publicPath) {
+  try {
+    await navigator.clipboard.writeText(publicPath);
+    showToast(`Đã sao chép đường dẫn ảnh: ${publicPath}`, 'success');
+  } catch (_) {
+    prompt('Sao chép đường dẫn ảnh:', publicPath);
+  }
+};
+
+window.setAsHeroPortrait = function setAsHeroPortrait(publicPath) {
+  if (!state.profileDoc?.hero) return;
+  state.profileDoc.hero.portraitImage = publicPath;
+  state.dirty.profile = true;
+  populateProfileForm();
+  updateCountsAndSyncPill();
+  showToast('Đã chọn làm Ảnh Chân dung Hero! Bấm "Lưu & Xuất bản" để áp dụng.', 'success');
+};
+
+window.deleteMediaFile = async function deleteMediaFile(repoPath) {
+  if (!confirm(`Xóa vĩnh viễn tệp ảnh "${repoPath}" khỏi GitHub repository?`)) return;
+  try {
+    const { owner, repo, branch } = state.auth;
+    const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
+    const fileData = await ghGetFile(repoPath);
+    await ghFetch(`/repos/${owner}/${repo}/contents/${encodedPath}`, {
+      method: 'DELETE',
+      body: {
+        message: `Xóa ảnh: ${repoPath}`,
+        sha: fileData.sha,
+        branch
+      }
+    });
+    state.mediaFiles = state.mediaFiles.filter((m) => m.path !== repoPath);
+    renderMediaGrid();
+    updateCountsAndSyncPill();
+    loadRecentCommits();
+    showToast(`Đã xóa ảnh ${repoPath} trên GitHub!`, 'success');
+  } catch (err) {
+    showToast(`Không thể xóa ảnh: ${err.message}`, 'error');
+  }
+};
+
+function resolveAdminPreviewUrl(url) {
+  if (!url) return '';
+  const clean = url.trim();
+  const normalizedRepoPath = clean.replace(/^\.?\//, '');
+  const found = state.mediaFiles.find(
+    (m) => m.publicPath === clean || m.path === normalizedRepoPath
+  );
+  if (found?.previewUrl) return found.previewUrl;
+  if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:')) {
+    return clean;
+  }
+  return clean.startsWith('/') ? clean : `/${clean}`;
+}
+
+// ============================================================================
+// THÔNG TIN CÁ NHÂN (content/profile.json)
 // ============================================================================
 function bindProfileEvents() {
   document.getElementById('prof-hero-portrait')?.addEventListener('input', (e) => {
@@ -1365,348 +1606,21 @@ function syncProfileFormToState(notify = false) {
   state.dirty.profile = true;
   updateCountsAndSyncPill();
   if (notify) {
-    showToast('Đã ghi nhận thay đổi Hồ sơ! Bấm "Lưu & Xuất bản" để cập nhật lên website.', 'success');
+    showToast('Đã ghi nhận thay đổi Thông tin Cá nhân! Bấm "Lưu & Xuất bản" để đẩy lên GitHub.', 'success');
   }
 }
 
 // ============================================================================
-// 5. THƯ VIỆN HÌNH ẢNH — MEDIA MANAGER (public/images/uploads/)
-// ============================================================================
-function bindMediaEvents() {
-  const dropzone = document.getElementById('media-dropzone');
-  const fileInput = document.getElementById('media-file-input');
-
-  dropzone?.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropzone.classList.add('drag-over');
-  });
-  dropzone?.addEventListener('dragleave', () => {
-    dropzone.classList.remove('drag-over');
-  });
-  dropzone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    dropzone.classList.remove('drag-over');
-    if (e.dataTransfer?.files?.length) {
-      await handleImageFilesSelected(e.dataTransfer.files);
-    }
-  });
-
-  fileInput?.addEventListener('change', async (e) => {
-    if (e.target.files?.length) {
-      await handleImageFilesSelected(e.target.files);
-      fileInput.value = '';
-    }
-  });
-
-  document.getElementById('refresh-media-btn')?.addEventListener('click', loadMediaLibrary);
-
-  // Quick single-file upload helper
-  const singleInput = document.getElementById('quick-single-file-input');
-  singleInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    singleInput.value = '';
-    if (!file) return;
-    const added = await handleImageFilesSelected([file]);
-    if (added.length && typeof state.quickUploadCallback === 'function') {
-      state.quickUploadCallback(added[0].publicPath, added[0].previewUrl);
-    }
-    state.quickUploadCallback = null;
-  });
-
-  // Media Picker Modal
-  document.getElementById('close-media-picker-btn')?.addEventListener('click', () => {
-    document.getElementById('media-picker-modal').classList.add('hidden');
-  });
-
-  const pickerUpload = document.getElementById('picker-upload-input');
-  pickerUpload?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    pickerUpload.value = '';
-    if (!file) return;
-    const added = await handleImageFilesSelected([file]);
-    if (added.length && typeof state.mediaPickerCallback === 'function') {
-      state.mediaPickerCallback(added[0].publicPath, added[0].previewUrl);
-      document.getElementById('media-picker-modal').classList.add('hidden');
-    }
-  });
-}
-
-function triggerQuickSingleUpload(callback) {
-  state.quickUploadCallback = callback;
-  document.getElementById('quick-single-file-input')?.click();
-}
-
-function openMediaPicker(callback) {
-  state.mediaPickerCallback = callback;
-  const grid = document.getElementById('media-picker-grid');
-  if (grid) {
-    if (!state.mediaFiles.length) {
-      grid.innerHTML = `
-        <div class="col-span-full py-10 text-center text-xs text-[#8E96A8]">
-          Thư mục <code>public/images/uploads/</code> hiện chưa có ảnh nào. Hãy bấm nút <strong>“Tải ảnh mới”</strong> ở góc trên bên phải!
-        </div>
-      `;
-    } else {
-      grid.innerHTML = state.mediaFiles
-        .map(
-          (m) => `
-          <button
-            type="button"
-            data-pick-path="${escapeHtml(m.publicPath)}"
-            class="group rounded-xl overflow-hidden bg-obsidian border border-white/10 hover:border-gold text-left transition-all cursor-pointer flex flex-col"
-          >
-            <div class="aspect-square w-full bg-black overflow-hidden">
-              <img src="${escapeHtml(m.previewUrl)}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-            </div>
-            <div class="p-2 text-[11px] text-[#C8CDD8] truncate w-full">${escapeHtml(m.name)}</div>
-          </button>
-        `
-        )
-        .join('');
-
-      grid.querySelectorAll('[data-pick-path]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const p = btn.getAttribute('data-pick-path');
-          const found = state.mediaFiles.find((x) => x.publicPath === p);
-          if (typeof state.mediaPickerCallback === 'function') {
-            state.mediaPickerCallback(p, found?.previewUrl || p);
-          }
-          document.getElementById('media-picker-modal').classList.add('hidden');
-        });
-      });
-    }
-  }
-  document.getElementById('media-picker-modal').classList.remove('hidden');
-}
-
-async function handleImageFilesSelected(fileList) {
-  const shouldOptimize = document.getElementById('media-optimize-toggle')?.checked !== false;
-  const addedItems = [];
-
-  for (const file of Array.from(fileList)) {
-    if (!file.type.startsWith('image/')) {
-      showToast(`Bỏ qua "${file.name}" vì không phải định dạng hình ảnh.`, 'error');
-      continue;
-    }
-
-    try {
-      const processed = await prepareImageForUpload(file, shouldOptimize);
-      const repoPath = `public/images/uploads/${processed.filename}`;
-
-      state.dirty.filesDeleted.delete(repoPath);
-      state.dirty.uploadsAdded.set(repoPath, {
-        name: processed.filename,
-        base64: processed.base64,
-        dataUrl: processed.dataUrl,
-        size: processed.size
-      });
-
-      const entry = {
-        name: processed.filename,
-        path: repoPath,
-        publicPath: `/${repoPath}`,
-        previewUrl: processed.dataUrl,
-        size: processed.size,
-        isPending: true
-      };
-
-      const existingIdx = state.mediaFiles.findIndex((m) => m.path === repoPath);
-      if (existingIdx >= 0) state.mediaFiles[existingIdx] = entry;
-      else state.mediaFiles.unshift(entry);
-
-      addedItems.push(entry);
-    } catch (err) {
-      showToast(`Lỗi xử lý ảnh "${file.name}": ${err.message}`, 'error');
-    }
-  }
-
-  if (addedItems.length) {
-    renderMediaGrid();
-    updateCountsAndSyncPill();
-    showToast(
-      `Đã chuẩn bị ${addedItems.length} ảnh vào public/images/uploads/! Bấm "Lưu & Xuất bản" để tải lên GitHub.`,
-      'success'
-    );
-  }
-  return addedItems;
-}
-
-async function prepareImageForUpload(file, optimize = true) {
-  const rawBaseName = file.name.replace(/\.[^.]+$/, '');
-  const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
-  const safeBase = slugifyVietnamese(rawBaseName) || `anh-${Date.now()}`;
-
-  const isSvgOrGif = /svg|gif/i.test(file.type) || rawExt === 'svg' || rawExt === 'gif';
-  if (!optimize || isSvgOrGif) {
-    const buf = await file.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    const b64 = bytesToBase64(bytes);
-    const mime = file.type || 'image/jpeg';
-    return {
-      filename: `${safeBase}.${rawExt}`,
-      base64: b64,
-      dataUrl: `data:${mime};base64,${b64}`,
-      size: bytes.byteLength
-    };
-  }
-
-  // Resize/compress HD max 1920px using HTML5 Canvas
-  const bitmapUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Không thể đọc dữ liệu ảnh'));
-      el.src = bitmapUrl;
-    });
-
-    const maxDim = 1920;
-    let { width, height } = img;
-    if (width > maxDim || height > maxDim) {
-      if (width >= height) {
-        height = Math.round((height * maxDim) / width);
-        width = maxDim;
-      } else {
-        width = Math.round((width * maxDim) / height);
-        height = maxDim;
-      }
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const keepPng = file.type === 'image/png';
-    const outMime = keepPng ? 'image/png' : 'image/jpeg';
-    const outExt = keepPng ? 'png' : 'jpg';
-    const dataUrl = canvas.toDataURL(outMime, keepPng ? undefined : 0.88);
-    const b64 = dataUrl.split(',')[1];
-    const approxBytes = Math.round((b64.length * 3) / 4);
-
-    return {
-      filename: `${safeBase}.${outExt}`,
-      base64: b64,
-      dataUrl,
-      size: approxBytes
-    };
-  } finally {
-    URL.revokeObjectURL(bitmapUrl);
-  }
-}
-
-function renderMediaGrid() {
-  const grid = document.getElementById('media-grid');
-  if (!grid) return;
-
-  if (!state.mediaFiles.length) {
-    grid.innerHTML = `
-      <div class="col-span-full p-10 rounded-2xl bg-slateDark border border-white/[0.06] text-center text-xs text-[#8E96A8]">
-        Chưa có hình ảnh nào trong <code>public/images/uploads/</code>. Hãy chọn ảnh từ máy tính hoặc kéo thả ảnh vào khung bên trên.
-      </div>
-    `;
-    return;
-  }
-
-  grid.innerHTML = state.mediaFiles
-    .map((m) => {
-      const kb = m.size ? `${Math.max(1, Math.round(m.size / 1024))} KB` : '';
-      return `
-      <div class="rounded-2xl bg-slateDark border ${
-        m.isPending ? 'border-gold/60' : 'border-white/[0.08]'
-      } overflow-hidden flex flex-col justify-between group">
-        <div class="relative aspect-square bg-obsidian overflow-hidden">
-          <img src="${escapeHtml(m.previewUrl)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />
-          ${
-            m.isPending
-              ? `<span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gold text-obsidian">Chờ xuất bản</span>`
-              : ''
-          }
-        </div>
-        <div class="p-3 space-y-2">
-          <div>
-            <p class="text-xs font-semibold text-ivory truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</p>
-            <p class="text-[10px] text-[#7C8496] font-mono truncate">${escapeHtml(kb)}</p>
-          </div>
-          <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-white/[0.06]">
-            <button type="button" onclick="copyMediaPath('${escapeHtml(m.publicPath)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-[#C8CDD8] hover:text-gold-light cursor-pointer">
-              <i class="fa-regular fa-copy mr-1"></i>Sao chép link
-            </button>
-            <button type="button" onclick="setAsHeroPortrait('${escapeHtml(m.publicPath)}')" title="Đặt làm ảnh Chân dung Hero" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-gold cursor-pointer">
-              <i class="fa-regular fa-user"></i>
-            </button>
-            <button type="button" onclick="deleteMediaFile('${escapeHtml(m.path)}')" title="Xóa ảnh" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-[11px] text-red-300 cursor-pointer">
-              <i class="fa-regular fa-trash-can"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-    })
-    .join('');
-}
-
-window.copyMediaPath = async function copyMediaPath(publicPath) {
-  try {
-    await navigator.clipboard.writeText(publicPath);
-    showToast(`Đã sao chép đường dẫn: ${publicPath}`, 'success');
-  } catch (_) {
-    prompt('Sao chép đường dẫn ảnh:', publicPath);
-  }
-};
-
-window.setAsHeroPortrait = function setAsHeroPortrait(publicPath) {
-  if (!state.profileDoc?.hero) return;
-  state.profileDoc.hero.portraitImage = publicPath;
-  state.dirty.profile = true;
-  populateProfileForm();
-  updateCountsAndSyncPill();
-  showToast('Đã đặt làm Ảnh Chân dung Hero! Bấm "Lưu & Xuất bản" để cập nhật lên trang chủ.', 'success');
-};
-
-window.deleteMediaFile = function deleteMediaFile(repoPath) {
-  if (!confirm(`Xóa tệp ảnh "${repoPath}" khỏi kho lưu trữ?`)) return;
-  if (state.dirty.uploadsAdded.has(repoPath)) {
-    state.dirty.uploadsAdded.delete(repoPath);
-  } else {
-    state.dirty.filesDeleted.add(repoPath);
-  }
-  state.mediaFiles = state.mediaFiles.filter((m) => m.path !== repoPath);
-  renderMediaGrid();
-  updateCountsAndSyncPill();
-  showToast('Đã đánh dấu xóa ảnh (Bấm "Lưu & Xuất bản" để hoàn tất).', 'info');
-};
-
-function resolveAdminPreviewUrl(url) {
-  if (!url) return '';
-  const clean = url.trim();
-  const normalizedRepoPath = clean.replace(/^\.?\//, '');
-  if (state.dirty.uploadsAdded.has(normalizedRepoPath)) {
-    return state.dirty.uploadsAdded.get(normalizedRepoPath).dataUrl;
-  }
-  const found = state.mediaFiles.find(
-    (m) => m.publicPath === clean || m.path === normalizedRepoPath
-  );
-  if (found?.previewUrl) return found.previewUrl;
-  if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:')) {
-    return clean;
-  }
-  return clean.startsWith('/') ? clean : `/${clean}`;
-}
-
-// ============================================================================
-// 6. ATOMIC PUBLISH ENGINE ("LƯU & XUẤT BẢN" LÊN GITHUB -> VERCEL AUTO DEPLOY)
+// NÚT "LƯU & XUẤT BẢN" (PUBLISH ENGINE — TƯƠNG THÍCH 100% FINE-GRAINED PAT)
 // ============================================================================
 function bindPublishEvents() {
   document.getElementById('publish-btn')?.addEventListener('click', openPublishModal);
   document.getElementById('close-publish-modal-btn')?.addEventListener('click', closePublishModal);
   document.getElementById('cancel-publish-btn')?.addEventListener('click', closePublishModal);
-  document.getElementById('confirm-publish-btn')?.addEventListener('click', executeAtomicPublish);
+  document.getElementById('confirm-publish-btn')?.addEventListener('click', executePublish);
 }
 
 function openPublishModal() {
-  // Sync profile form fields if user is currently editing profile tab
   if (state.activeTab === 'profile') {
     syncProfileFormToState(false);
   }
@@ -1715,13 +1629,12 @@ function openPublishModal() {
   const changes = describePendingChanges();
 
   if (summaryEl) {
-    if (!changes.length && !state.needsBootstrap) {
-      summaryEl.innerHTML = `<li class="text-[#8E96A8]">Không có thay đổi mới nào chờ lưu — Bạn vẫn có thể bấm "Xuất Bản Ngay" để đồng bộ lại toàn bộ dữ liệu hiện tại lên GitHub.</li>`;
+    if (state.needsBootstrap) {
+      summaryEl.innerHTML = `<li class="flex items-start gap-2"><i class="fa-solid fa-rocket text-gold mt-0.5 text-[11px]"></i><span>Khởi tạo &amp; đồng bộ toàn bộ mã nguồn website + <code>content/*.json</code> lên GitHub</span></li>`;
+    } else if (!changes.length) {
+      summaryEl.innerHTML = `<li class="text-[#8E96A8]">Không có thay đổi mới nào chờ lưu — Bạn vẫn có thể bấm "Lưu &amp; Xuất Bản Ngay" để đồng bộ lại 3 tệp <code>content/*.json</code> lên GitHub.</li>`;
     } else {
-      const items = state.needsBootstrap
-        ? ['Khởi tạo & đồng bộ toàn bộ mã nguồn website + thư mục content/ lên GitHub', ...changes]
-        : changes;
-      summaryEl.innerHTML = items
+      summaryEl.innerHTML = changes
         .map(
           (line) =>
             `<li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-gold mt-0.5 text-[11px]"></i><span>${escapeHtml(line)}</span></li>`
@@ -1738,39 +1651,63 @@ function closePublishModal() {
   document.getElementById('publish-modal').classList.add('hidden');
 }
 
-async function ensureRepoHasInitialCommit() {
+/**
+ * Commits map of (repoPath -> base64Content) to GitHub.
+ * Tries single-commit Git Data API first; automatically falls back to Contents API PUT
+ * so Fine-grained PATs with `Contents: Read and write` ALWAYS succeed (even on 0-commit repos).
+ */
+async function commitFilesToGitHub(filesMap, commitMsg, onProgress) {
   const { owner, repo, branch } = state.auth;
+
   try {
     const ref = await ghFetch(`/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
-    return ref.object.sha;
-  } catch (err) {
-    if (err.status === 404 || err.status === 409) {
-      // Empty 0-commit repo: create initial commit via Contents API
-      const initJson = JSON.stringify(
-        {
-          directory: 'public/images/uploads',
-          updatedAt: new Date().toISOString(),
-          files: []
-        },
-        null,
-        2
-      );
-      await ghFetch(`/repos/${owner}/${repo}/contents/public/images/uploads/index.json`, {
-        method: 'PUT',
-        body: {
-          message: 'Khởi tạo cấu trúc kho lưu trữ Portfolio ThS. Trần Hoà Yên',
-          content: utf8ToBase64(initJson),
-          branch
-        }
+    const headSha = ref.object.sha;
+    const headCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits/${headSha}`);
+
+    const treeEntries = [];
+    let i = 0;
+    for (const [path, b64] of filesMap.entries()) {
+      i++;
+      if (onProgress) onProgress(`Đang đóng gói tệp (${i}/${filesMap.size}): ${path}...`);
+      const blob = await ghFetch(`/repos/${owner}/${repo}/git/blobs`, {
+        method: 'POST',
+        body: { content: b64, encoding: 'base64' }
       });
-      const ref = await ghFetch(`/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
-      return ref.object.sha;
+      treeEntries.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
     }
-    throw err;
+
+    if (onProgress) onProgress('Đang tạo bản ghi Commit trên GitHub...');
+    const newTree = await ghFetch(`/repos/${owner}/${repo}/git/trees`, {
+      method: 'POST',
+      body: { base_tree: headCommit.tree.sha, tree: treeEntries }
+    });
+
+    const newCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits`, {
+      method: 'POST',
+      body: { message: commitMsg, tree: newTree.sha, parents: [headSha] }
+    });
+
+    await ghFetch(`/repos/${owner}/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
+      method: 'PATCH',
+      body: { sha: newCommit.sha, force: false }
+    });
+
+    return newCommit.sha;
+  } catch (_) {
+    // Fallback to sequential Contents API PUT (100% compatible with empty 0-commit repos & Fine-grained PATs)
+    let lastSha = '';
+    let i = 0;
+    for (const [path, b64] of filesMap.entries()) {
+      i++;
+      if (onProgress) onProgress(`Đang ghi tệp (${i}/${filesMap.size}): ${path}...`);
+      const res = await ghPutFileBase64(path, b64, commitMsg);
+      lastSha = res?.commit?.sha || lastSha;
+    }
+    return lastSha;
   }
 }
 
-async function executeAtomicPublish() {
+async function executePublish() {
   if (state.needsBootstrap) {
     closePublishModal();
     await bootstrapEntireWebsiteToGitHub();
@@ -1788,21 +1725,19 @@ async function executeAtomicPublish() {
   progressBox?.classList.remove('hidden');
 
   try {
-    const { owner, repo, branch } = state.auth;
-    if (progressText) progressText.textContent = 'Đang kiểm tra nhánh GitHub hiện tại...';
-    const headCommitSha = await ensureRepoHasInitialCommit();
-    const headCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits/${headCommitSha}`);
-    const baseTreeSha = headCommit.tree.sha;
-
-    // Collect files to write (path -> base64)
     const filesToWrite = new Map();
-
-    // Always write updated JSON manifests if dirty or forced publish
     const forceAll = countPendingChanges() === 0;
+
     if (state.dirty.projects || forceAll) {
       filesToWrite.set(
         'content/projects.json',
         utf8ToBase64(JSON.stringify(state.projectsDoc, null, 2) + '\n')
+      );
+    }
+    if (state.dirty.posts || forceAll) {
+      filesToWrite.set(
+        'content/posts.json',
+        utf8ToBase64(JSON.stringify(state.postsDoc, null, 2) + '\n')
       );
     }
     if (state.dirty.profile || forceAll) {
@@ -1811,115 +1746,24 @@ async function executeAtomicPublish() {
         utf8ToBase64(JSON.stringify(state.profileDoc, null, 2) + '\n')
       );
     }
-    if (state.dirty.postsIndex || state.dirty.postsChanged.size > 0 || forceAll) {
-      filesToWrite.set(
-        'content/posts/index.json',
-        utf8ToBase64(JSON.stringify(state.postsDoc, null, 2) + '\n')
-      );
-    }
 
-    for (const slug of state.dirty.postsChanged) {
-      const meta = (state.postsDoc?.posts || []).find((p) => p.slug === slug);
-      if (meta) {
-        const mdFull = buildMarkdownFileWithFrontmatter(meta, state.postBodies.get(slug) || '');
-        filesToWrite.set(`content/posts/${slug}.md`, utf8ToBase64(mdFull + '\n'));
-      }
-    }
-
-    for (const [repoPath, up] of state.dirty.uploadsAdded.entries()) {
-      filesToWrite.set(repoPath, up.base64);
-    }
-
-    if (state.dirty.uploadsAdded.size > 0 || state.dirty.filesDeleted.size > 0) {
-      const manifest = {
-        directory: 'public/images/uploads',
-        updatedAt: new Date().toISOString(),
-        files: state.mediaFiles.map((m) => ({
-          name: m.name,
-          path: m.publicPath,
-          size: m.size || 0
-        }))
-      };
-      filesToWrite.set(
-        'public/images/uploads/index.json',
-        utf8ToBase64(JSON.stringify(manifest, null, 2) + '\n')
-      );
-    }
-
-    // Create Git blobs
-    const treeEntries = [];
-    let idx = 0;
-    for (const [path, b64] of filesToWrite.entries()) {
-      idx++;
-      if (progressText) {
-        progressText.textContent = `Đang tải dữ liệu lên GitHub (${idx}/${filesToWrite.size}): ${path}...`;
-      }
-      const blob = await ghFetch(`/repos/${owner}/${repo}/git/blobs`, {
-        method: 'POST',
-        body: {
-          content: b64,
-          encoding: 'base64'
-        }
-      });
-      treeEntries.push({
-        path,
-        mode: '100644',
-        type: 'blob',
-        sha: blob.sha
-      });
-    }
-
-    // Deletions
-    for (const delPath of state.dirty.filesDeleted) {
-      if (!filesToWrite.has(delPath)) {
-        treeEntries.push({
-          path: delPath,
-          mode: '100644',
-          type: 'blob',
-          sha: null
-        });
-      }
-    }
-
-    if (progressText) progressText.textContent = 'Đang đóng gói phiên bản Commit mới...';
-    const newTree = await ghFetch(`/repos/${owner}/${repo}/git/trees`, {
-      method: 'POST',
-      body: {
-        base_tree: baseTreeSha,
-        tree: treeEntries
-      }
+    const commitSha = await commitFilesToGitHub(filesToWrite, commitMsg, (msg) => {
+      if (progressText) progressText.textContent = msg;
     });
 
-    const newCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits`, {
-      method: 'POST',
-      body: {
-        message: commitMsg,
-        tree: newTree.sha,
-        parents: [headCommitSha]
-      }
-    });
-
-    await ghFetch(`/repos/${owner}/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
-      method: 'PATCH',
-      body: {
-        sha: newCommit.sha,
-        force: false
-      }
-    });
-
-    // Trigger optional Vercel Deploy Hook if configured
     const hookUrl = localStorage.getItem(STORAGE_DEPLOY_HOOK);
     if (hookUrl) {
       fetch(hookUrl, { method: 'POST' }).catch(() => {});
     }
 
     resetDirtyTracking();
-    await loadMediaLibrary();
     loadRecentCommits();
     closePublishModal();
 
     showToast(
-      `Xuất bản thành công (Commit ${newCommit.sha.slice(0, 7)})! Vercel sẽ tự động cập nhật website sau ~30 giây.`,
+      `Đã xuất bản lên GitHub thành công${
+        commitSha ? ` (${commitSha.slice(0, 7)})` : ''
+      }! Vercel đang tự động cập nhật website.`,
       'success'
     );
   } catch (err) {
@@ -1931,27 +1775,21 @@ async function executeAtomicPublish() {
 }
 
 // ============================================================================
-// ONE-CLICK FULL WEBSITE BOOTSTRAP TO GITHUB REPOSITORY
+// ĐỒNG BỘ TOÀN BỘ MÃ NGUỒN WEBSITE LÊN KHO GITHUB MỚI
 // ============================================================================
 async function bootstrapEntireWebsiteToGitHub() {
   const btn = document.getElementById('bootstrap-repo-btn');
   const syncBtn = document.getElementById('manual-sync-all-btn');
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Đang đồng bộ mã nguồn...`;
+    btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Đang đẩy mã nguồn...`;
   }
   if (syncBtn) syncBtn.disabled = true;
 
   try {
-    const { owner, repo, branch } = state.auth;
-    showToast('Đang khởi tạo và tải toàn bộ mã nguồn website lên GitHub...', 'info');
-
-    const headCommitSha = await ensureRepoHasInitialCommit();
-    const headCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits/${headCommitSha}`);
-
+    showToast('Đang đồng bộ toàn bộ mã nguồn website và content/*.json lên GitHub...', 'info');
     const filesToPush = new Map();
 
-    // 1. Core static website & /admin files from current origin
     for (const relPath of SITE_CORE_FILES) {
       const res = await fetch(`/${relPath}?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
@@ -1960,32 +1798,18 @@ async function bootstrapEntireWebsiteToGitHub() {
       }
     }
 
-    // 2. Current CMS JSON & Markdown data in memory
     filesToPush.set(
       'content/projects.json',
       utf8ToBase64(JSON.stringify(state.projectsDoc, null, 2) + '\n')
     );
     filesToPush.set(
+      'content/posts.json',
+      utf8ToBase64(JSON.stringify(state.postsDoc, null, 2) + '\n')
+    );
+    filesToPush.set(
       'content/profile.json',
       utf8ToBase64(JSON.stringify(state.profileDoc, null, 2) + '\n')
     );
-    filesToPush.set(
-      'content/posts/index.json',
-      utf8ToBase64(JSON.stringify(state.postsDoc, null, 2) + '\n')
-    );
-
-    for (const post of state.postsDoc?.posts || []) {
-      const mdFull = buildMarkdownFileWithFrontmatter(
-        post,
-        state.postBodies.get(post.slug) || ''
-      );
-      filesToPush.set(`content/posts/${post.slug}.md`, utf8ToBase64(mdFull + '\n'));
-    }
-
-    for (const [repoPath, up] of state.dirty.uploadsAdded.entries()) {
-      filesToPush.set(repoPath, up.base64);
-    }
-
     filesToPush.set(
       'public/images/uploads/index.json',
       utf8ToBase64(
@@ -2001,33 +1825,10 @@ async function bootstrapEntireWebsiteToGitHub() {
       )
     );
 
-    const treeEntries = [];
-    for (const [path, b64] of filesToPush.entries()) {
-      const blob = await ghFetch(`/repos/${owner}/${repo}/git/blobs`, {
-        method: 'POST',
-        body: { content: b64, encoding: 'base64' }
-      });
-      treeEntries.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
-    }
-
-    const newTree = await ghFetch(`/repos/${owner}/${repo}/git/trees`, {
-      method: 'POST',
-      body: { base_tree: headCommit.tree.sha, tree: treeEntries }
-    });
-
-    const newCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits`, {
-      method: 'POST',
-      body: {
-        message: 'Đồng bộ toàn bộ mã nguồn Portfolio & Static CMS (/admin)',
-        tree: newTree.sha,
-        parents: [headCommitSha]
-      }
-    });
-
-    await ghFetch(`/repos/${owner}/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
-      method: 'PATCH',
-      body: { sha: newCommit.sha, force: false }
-    });
+    await commitFilesToGitHub(
+      filesToPush,
+      'Đồng bộ toàn bộ mã nguồn Portfolio & Git-backed Static CMS (/admin)'
+    );
 
     state.needsBootstrap = false;
     document.getElementById('bootstrap-banner')?.classList.add('hidden');
@@ -2036,22 +1837,22 @@ async function bootstrapEntireWebsiteToGitHub() {
     loadRecentCommits();
 
     showToast(
-      `Đã đồng bộ toàn bộ mã nguồn lên ${owner}/${repo} thành công! Hãy kết nối kho này trong Vercel Settings → Git.`,
+      `Đã đồng bộ toàn bộ website lên ${state.auth.owner}/${state.auth.repo} thành công!`,
       'success'
     );
   } catch (err) {
-    showToast(`Lỗi đồng bộ kho GitHub: ${err.message}`, 'error');
+    showToast(`Lỗi đồng bộ lên GitHub: ${err.message}`, 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = `<i class="fa-solid fa-rocket mr-1.5"></i>Đồng bộ toàn bộ Website lên GitHub`;
+      btn.innerHTML = `<i class="fa-solid fa-rocket mr-1.5"></i>Khởi tạo mã nguồn lên GitHub`;
     }
     if (syncBtn) syncBtn.disabled = false;
   }
 }
 
 // ============================================================================
-// 7. CẤU HÌNH & LỊCH SỬ COMMIT (TAB 5)
+// CẤU HÌNH BỔ TRỢ & LỊCH SỬ COMMIT
 // ============================================================================
 function bindSettingsEvents() {
   document.getElementById('save-deploy-hook-btn')?.addEventListener('click', () => {
@@ -2062,7 +1863,7 @@ function bindSettingsEvents() {
   });
 
   document.getElementById('manual-sync-all-btn')?.addEventListener('click', async () => {
-    if (!confirm('Đồng bộ toàn bộ tệp giao diện hiện tại và dữ liệu nội dung lên kho GitHub?')) return;
+    if (!confirm('Đồng bộ toàn bộ tệp giao diện hiện tại và content/*.json lên GitHub repository?')) return;
     await bootstrapEntireWebsiteToGitHub();
   });
 
@@ -2079,7 +1880,7 @@ async function loadRecentCommits() {
       `/repos/${owner}/${repo}/commits?sha=${encodeURIComponent(branch)}&per_page=8`
     );
     if (!Array.isArray(commits) || !commits.length) {
-      listEl.innerHTML = `<p class="text-[#7C8496]">Chưa có bản ghi commit nào trên nhánh ${escapeHtml(branch)}.</p>`;
+      listEl.innerHTML = `<p class="text-[#7C8496]">Chưa có commit nào trên nhánh ${escapeHtml(branch)}.</p>`;
       return;
     }
 
@@ -2109,7 +1910,7 @@ async function loadRecentCommits() {
 }
 
 // ============================================================================
-// UTILITIES (SLUGIFY VIETNAMESE, MARKDOWN PREVIEW, TOAST)
+// UTILITIES
 // ============================================================================
 function slugifyVietnamese(str) {
   if (!str) return '';
@@ -2122,11 +1923,6 @@ function slugifyVietnamese(str) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
-}
-
-function stripFrontmatter(md) {
-  if (!md) return '';
-  return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
 }
 
 function renderPreviewMarkdown(md) {

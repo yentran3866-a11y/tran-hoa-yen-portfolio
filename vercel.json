@@ -14,6 +14,10 @@
       "destination": "/admin/index.html"
     },
     {
+      "source": "/admin.html",
+      "destination": "/admin/index.html"
+    },
+    {
       "source": "/images/uploads/(.*)",
       "destination": "/public/images/uploads/$1"
     }

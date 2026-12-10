@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Quản Trị Nội Dung (Static CMS) | Portfolio ThS. Trần Hoà Yên</title>
+  <title>Quản Trị Nội Dung (/admin) | Portfolio ThS. Trần Hoà Yên</title>
 
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +37,7 @@
 <body class="min-h-screen bg-obsidian text-ivory">
 
   <!-- ===================================================================== -->
-  <!-- 1. LOGIN SCREEN (ĐĂNG NHẬP BẢO MẬT QUA GITHUB PERSONAL ACCESS TOKEN)  -->
+  <!-- 1. MÀN HÌNH ĐĂNG NHẬP BẢO MẬT QUA GITHUB FINE-GRAINED PAT             -->
   <!-- ===================================================================== -->
   <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
     <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[560px] h-[420px] rounded-full bg-gold/[0.09] blur-[130px]"></div>
@@ -48,12 +48,12 @@
         <div class="flex items-center gap-3.5">
           <img src="/assets/favicon.svg" alt="HY" class="w-11 h-11 rounded-xl" />
           <div>
-            <span class="text-[11px] uppercase tracking-[0.2em] text-gold font-semibold">Hệ thống Quản trị Static CMS</span>
-            <h1 class="font-editorial text-xl sm:text-2xl font-bold text-ivory">Portfolio ThS. Trần Hoà Yên</h1>
+            <span class="text-[11px] uppercase tracking-[0.2em] text-gold font-semibold">Git-backed Static CMS</span>
+            <h1 class="font-editorial text-xl sm:text-2xl font-bold text-ivory">Quản Trị Portfolio ThS. Trần Hoà Yên</h1>
           </div>
         </div>
         <a href="/" target="_blank" class="text-xs text-[#B2B8C6] hover:text-gold inline-flex items-center gap-1.5 shrink-0">
-          <span>Xem web</span>
+          <span>Trang chủ</span>
           <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
         </a>
       </div>
@@ -64,15 +64,17 @@
       <!-- Login Form -->
       <form id="login-form" class="space-y-4">
         <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label for="login-token" class="cms-label !mb-0">1. Mã bảo mật GitHub (Personal Access Token) <span class="text-gold">*</span></label>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label for="login-token" class="cms-label !mb-0">
+              GitHub Personal Access Token (Fine-grained — <code class="text-gold font-mono normal-case">yentran3866-a11y</code>) <span class="text-gold">*</span>
+            </label>
             <a
-              href="https://github.com/settings/tokens/new?description=Portfolio+Tran+Hoa+Yen+CMS&scopes=repo"
+              href="https://github.com/settings/personal-access-tokens/new"
               target="_blank"
               rel="noopener noreferrer"
               class="text-[11px] text-gold hover:text-gold-light underline underline-offset-2"
             >
-              + Tạo mã Token trên GitHub
+              + Tạo Fine-grained Token
             </a>
           </div>
           <div class="relative flex gap-2">
@@ -82,7 +84,7 @@
                 type="password"
                 required
                 autocomplete="off"
-                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx hoặc github_pat_..."
+                placeholder="github_pat_xxxxxxxxxxxxxxxxxxxxxxxxx"
                 class="cms-input !pr-10 font-mono text-xs"
               />
               <button
@@ -99,31 +101,32 @@
               id="verify-token-btn"
               class="px-3.5 py-2 rounded-xl bg-slateElevated border border-gold/35 hover:border-gold text-xs font-semibold text-gold-light whitespace-nowrap cursor-pointer transition-colors"
             >
-              Kiểm tra mã
+              Tự nhận diện Repo
             </button>
           </div>
           <p class="text-[11px] text-[#7C8496] mt-1.5">
-            Mã Token chỉ lưu cục bộ trên trình duyệt cá nhân của bạn để xác thực quyền ghi trực tiếp lên GitHub.
+            Token chỉ được lưu trong <code>localStorage</code> trên trình duyệt cá nhân của bạn, tuyệt đối không lưu trong mã nguồn.
           </p>
         </div>
 
-        <!-- Dynamic Repo Selector / Creator -->
+        <!-- Repository & Branch -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div class="sm:col-span-2">
-            <label for="login-repo" class="cms-label">2. Kho lưu trữ GitHub (owner/repo) <span class="text-gold">*</span></label>
+            <label for="login-repo" class="cms-label">GitHub Repository (owner/repo) <span class="text-gold">*</span></label>
             <input
               id="login-repo"
               type="text"
               required
+              value="yentran3866-a11y/tran-hoa-yen-portfolio"
               list="github-repos-datalist"
-              placeholder="ten-tai-khoan/tran-hoa-yen-portfolio"
+              placeholder="yentran3866-a11y/tran-hoa-yen-portfolio"
               class="cms-input font-mono text-xs"
             />
             <datalist id="github-repos-datalist"></datalist>
           </div>
 
           <div>
-            <label for="login-branch" class="cms-label">3. Nhánh (Branch)</label>
+            <label for="login-branch" class="cms-label">Nhánh (Branch)</label>
             <input
               id="login-branch"
               type="text"
@@ -134,48 +137,31 @@
           </div>
         </div>
 
-        <!-- Quick Create Repo Box (Shown after token verified if user wants 1-click repo creation) -->
-        <div id="quick-create-repo-box" class="hidden p-3.5 rounded-xl bg-obsidian/90 border border-gold/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="text-xs text-[#C8CDD8]">
-            <span class="text-gold font-semibold" id="verified-user-greeting">Xin chào!</span>
-            Chưa có kho lưu trữ cho website?
-          </div>
-          <button
-            type="button"
-            id="create-repo-btn"
-            class="px-3.5 py-2 rounded-lg bg-gold/15 border border-gold/40 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold transition-all cursor-pointer shrink-0"
-          >
-            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Tạo tự động kho tran-hoa-yen-portfolio
-          </button>
-        </div>
-
-        <div class="flex items-center justify-between pt-1">
-          <label class="inline-flex items-center gap-2 text-xs text-[#B2B8C6] cursor-pointer select-none">
-            <input id="login-remember" type="checkbox" checked class="accent-[#C5A059] rounded" />
-            <span>Ghi nhớ phiên đăng nhập trên thiết bị riêng này</span>
-          </label>
-        </div>
-
         <button
           id="login-submit-btn"
           type="submit"
           class="w-full py-3.5 px-6 rounded-xl bg-metallic-gold text-obsidian font-bold text-sm uppercase tracking-wider shadow-[0_10px_28px_rgba(197,160,89,0.28)] transition-all cursor-pointer flex items-center justify-center gap-2"
         >
           <i class="fa-solid fa-shield-halved"></i>
-          <span>Đăng Nhập Trang Quản Trị</span>
+          <span>Đăng Nhập Quản Trị (/admin)</span>
         </button>
       </form>
 
-      <!-- Quick Setup Guide Accordion -->
+      <!-- Quick Setup Guide for Fine-grained Token -->
       <details class="rounded-2xl bg-obsidian/80 border border-white/[0.08] p-4 text-xs text-[#B2B8C6]">
         <summary class="font-semibold text-gold-light cursor-pointer select-none flex items-center justify-between">
-          <span><i class="fa-regular fa-circle-question mr-1.5 text-gold"></i>Hướng dẫn kết nối GitHub &amp; Vercel lần đầu (Chỉ 1 phút)</span>
+          <span><i class="fa-regular fa-circle-question mr-1.5 text-gold"></i>Hướng dẫn cấu hình Fine-grained Token cho tài khoản <code>yentran3866-a11y</code></span>
           <i class="fa-solid fa-chevron-down text-[10px] text-[#7C8496]"></i>
         </summary>
         <ol class="mt-3 space-y-2 list-decimal pl-4 leading-relaxed text-[#A6ADBB]">
-          <li>Đăng nhập <strong>GitHub.com</strong>, bấm liên kết <strong>“+ Tạo mã Token trên GitHub”</strong> ở trên, tích chọn quyền <code>repo</code> (hoặc quyền <code>Contents: Read and write</code> nếu dùng Fine-grained Token) rồi bấm <strong>Generate token</strong> và dán mã vào ô số 1.</li>
-          <li>Bấm nút <strong>“Kiểm tra mã”</strong>: bạn có thể chọn kho lưu trữ có sẵn hoặc bấm <strong>“Tạo tự động kho tran-hoa-yen-portfolio”</strong> để hệ thống tự khởi tạo và đồng bộ toàn bộ website lên GitHub.</li>
-          <li>Trên trang quản lý <strong>Vercel Dashboard</strong> của dự án <code>tran-hoa-yen-portfolio</code>, vào mục <strong>Settings → Git → Connect Git Repository</strong> và chọn kho <code>tran-hoa-yen-portfolio</code>. Từ đó về sau, mỗi lần bạn bấm <strong>“Lưu &amp; Xuất bản”</strong> tại đây, website sẽ tự động cập nhật sau ~30 giây!</li>
+          <li>Đăng nhập GitHub bằng tài khoản <strong><code>yentran3866-a11y</code></strong> và tạo repository cho dự án (ví dụ: <code>tran-hoa-yen-portfolio</code>).</li>
+          <li>Mở trang <strong>Fine-grained Personal Access Tokens</strong> (bấm liên kết <em>“+ Tạo Fine-grained Token”</em> ở trên):
+            <ul class="list-disc pl-4 mt-1 space-y-1">
+              <li><strong>Repository access:</strong> Chọn <em>Only select repositories</em> → chọn repo của website.</li>
+              <li><strong>Permissions → Repository permissions:</strong> Bật mục <strong>Contents</strong> thành <strong>Read and write</strong>.</li>
+            </ul>
+          </li>
+          <li>Dán mã <code>github_pat_...</code> vào ô đăng nhập ở trên rồi bấm <strong>“Tự nhận diện Repo”</strong> → <strong>“Đăng Nhập Quản Trị”</strong>. Nếu repo mới tạo chưa có code, trang quản trị sẽ hiển thị nút đồng bộ toàn bộ website lên GitHub chỉ với 1 cú nhấp!</li>
         </ol>
       </details>
     </div>
@@ -183,7 +169,7 @@
 
 
   <!-- ===================================================================== -->
-  <!-- 2. MAIN ADMIN DASHBOARD                                               -->
+  <!-- 2. GIAO DIỆN QUẢN TRỊ CHÍNH (3 TAB CHÍNH + TIỆN ÍCH HỒ SƠ)           -->
   <!-- ===================================================================== -->
   <div id="dashboard-screen" class="hidden min-h-screen flex flex-col lg:flex-row">
 
@@ -196,7 +182,7 @@
             <img src="/assets/favicon.svg" alt="HY" class="w-10 h-10 rounded-xl" />
             <div>
               <p class="font-editorial text-sm font-bold text-ivory group-hover:text-gold-light">THS. TRẦN HOÀ YÊN</p>
-              <p class="text-[10px] uppercase tracking-[0.18em] text-gold">Quản Trị Nội Dung</p>
+              <p class="text-[10px] uppercase tracking-[0.18em] text-gold">Admin Dashboard</p>
             </div>
           </a>
         </div>
@@ -205,58 +191,66 @@
         <div class="p-3 rounded-xl bg-obsidian/90 border border-white/[0.07] flex items-center gap-3">
           <img id="gh-user-avatar" src="/assets/favicon.svg" alt="" class="w-8 h-8 rounded-full border border-gold/40 object-cover" />
           <div class="min-w-0 flex-1">
-            <p id="gh-repo-label" class="text-xs font-semibold text-ivory truncate font-mono">owner/repo</p>
+            <p id="gh-repo-label" class="text-xs font-semibold text-ivory truncate font-mono">yentran3866-a11y/tran-hoa-yen-portfolio</p>
             <p id="gh-branch-label" class="text-[11px] text-[#8E96A8] truncate">Nhánh: main</p>
           </div>
         </div>
 
-        <!-- Navigation Tabs -->
-        <nav class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5" aria-label="Phân hệ quản trị">
-          <button type="button" data-tab="projects" class="cms-nav-btn active">
-            <span class="inline-flex items-center gap-2.5">
-              <i class="fa-solid fa-clapperboard w-4 text-center"></i>
-              <span>Dự án &amp; Tác phẩm</span>
-            </span>
-            <span id="badge-count-projects" class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-gold-light">15</span>
-          </button>
+        <!-- 3 MAIN TABS -->
+        <div class="space-y-1.5">
+          <p class="px-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#7C8496]">3 Phân Hệ Chính</p>
+          <nav class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-1.5" aria-label="3 tab quản trị chính">
+            <button type="button" data-tab="projects" class="cms-nav-btn active">
+              <span class="inline-flex items-center gap-2.5">
+                <i class="fa-solid fa-clapperboard w-4 text-center"></i>
+                <span>Dự án &amp; Tác phẩm</span>
+              </span>
+              <span id="badge-count-projects" class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-gold-light">15</span>
+            </button>
 
-          <button type="button" data-tab="posts" class="cms-nav-btn">
-            <span class="inline-flex items-center gap-2.5">
-              <i class="fa-solid fa-pen-nib w-4 text-center"></i>
-              <span>Bài viết / Chia sẻ</span>
-            </span>
-            <span id="badge-count-posts" class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-gold-light">3</span>
-          </button>
+            <button type="button" data-tab="posts" class="cms-nav-btn">
+              <span class="inline-flex items-center gap-2.5">
+                <i class="fa-solid fa-pen-nib w-4 text-center"></i>
+                <span>Bài viết &amp; Chia sẻ</span>
+              </span>
+              <span id="badge-count-posts" class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-gold-light">3</span>
+            </button>
 
-          <button type="button" data-tab="profile" class="cms-nav-btn">
-            <span class="inline-flex items-center gap-2.5">
-              <i class="fa-solid fa-id-card w-4 text-center"></i>
-              <span>Tiểu sử &amp; Hồ sơ</span>
-            </span>
-          </button>
+            <button type="button" data-tab="media" class="cms-nav-btn">
+              <span class="inline-flex items-center gap-2.5">
+                <i class="fa-regular fa-images w-4 text-center"></i>
+                <span>Thư viện Ảnh</span>
+              </span>
+              <span id="badge-count-media" class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-gold-light">0</span>
+            </button>
+          </nav>
+        </div>
 
-          <button type="button" data-tab="media" class="cms-nav-btn">
-            <span class="inline-flex items-center gap-2.5">
-              <i class="fa-regular fa-images w-4 text-center"></i>
-              <span>Thư viện Hình ảnh</span>
-            </span>
-            <span id="badge-count-media" class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-gold-light">0</span>
-          </button>
-
-          <button type="button" data-tab="settings" class="cms-nav-btn">
-            <span class="inline-flex items-center gap-2.5">
-              <i class="fa-solid fa-gear w-4 text-center"></i>
-              <span>Kết nối &amp; Xuất bản</span>
-            </span>
-          </button>
-        </nav>
+        <!-- Secondary Settings / Profile -->
+        <div class="space-y-1.5 pt-2 border-t border-white/[0.06]">
+          <p class="px-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#7C8496]">Mở rộng</p>
+          <nav class="grid grid-cols-2 lg:grid-cols-1 gap-1">
+            <button type="button" data-tab="profile" class="cms-nav-btn !py-2 text-xs">
+              <span class="inline-flex items-center gap-2.5">
+                <i class="fa-solid fa-id-card w-4 text-center"></i>
+                <span>Thông tin Cá nhân</span>
+              </span>
+            </button>
+            <button type="button" data-tab="settings" class="cms-nav-btn !py-2 text-xs">
+              <span class="inline-flex items-center gap-2.5">
+                <i class="fa-solid fa-code-branch w-4 text-center"></i>
+                <span>Kết nối GitHub</span>
+              </span>
+            </button>
+          </nav>
+        </div>
       </div>
 
       <!-- Bottom Sidebar Logout -->
       <div class="hidden lg:flex p-4 border-t border-white/[0.07] items-center justify-between text-xs text-[#8E96A8]">
         <a href="/" target="_blank" class="hover:text-gold inline-flex items-center gap-1.5">
           <i class="fa-solid fa-globe"></i>
-          <span>Mở Website chính</span>
+          <span>Xem trang chủ</span>
         </a>
         <button type="button" id="logout-btn" class="text-red-300/80 hover:text-red-300 inline-flex items-center gap-1.5 cursor-pointer">
           <i class="fa-solid fa-right-from-bracket"></i>
@@ -273,7 +267,7 @@
       <header class="sticky top-0 z-30 bg-obsidian/90 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <h2 id="current-tab-heading" class="font-editorial text-lg sm:text-xl font-bold text-ivory">
-            Quản lý Dự án &amp; Tác phẩm
+            Dự án &amp; Tác phẩm
           </h2>
           <span id="sync-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/30">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
@@ -310,14 +304,14 @@
         </div>
       </header>
 
-      <!-- BOOTSTRAP REPO BANNER (Shown automatically if GitHub repo doesn't have site code yet) -->
+      <!-- BOOTSTRAP REPO BANNER (Shown automatically if GitHub repo doesn't have content/*.json yet) -->
       <div id="bootstrap-banner" class="hidden mx-4 sm:mx-8 mt-5 p-4 sm:p-5 rounded-2xl bg-amber-950/40 border border-gold/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="space-y-1">
           <p class="text-sm font-bold text-gold-light">
-            <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Kho GitHub chưa có bộ mã nguồn Website Portfolio
+            <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Repository GitHub chưa có bộ mã nguồn Website Portfolio
           </p>
           <p class="text-xs text-[#D5DAE4] leading-relaxed">
-            Hệ thống đã tạm nạp dữ liệu từ website hiện tại. Hãy bấm nút bên phải để đẩy toàn bộ mã nguồn website, dữ liệu <code>content/</code> và trang <code>/admin</code> lên kho GitHub này chỉ với 1 cú nhấp!
+            Hệ thống đã tạm nạp dữ liệu hiện tại từ website. Hãy bấm nút bên phải để đẩy trọn bộ giao diện, dữ liệu <code>content/*.json</code> và trang <code>/admin</code> lên kho GitHub chỉ với 1 cú nhấp!
           </p>
         </div>
         <button
@@ -325,7 +319,7 @@
           id="bootstrap-repo-btn"
           class="px-4 py-2.5 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider shrink-0 cursor-pointer"
         >
-          <i class="fa-solid fa-rocket mr-1.5"></i>Đồng bộ toàn bộ Website lên GitHub
+          <i class="fa-solid fa-rocket mr-1.5"></i>Khởi tạo mã nguồn lên GitHub
         </button>
       </div>
 
@@ -334,14 +328,14 @@
       <main class="p-4 sm:p-8 flex-1 max-w-6xl w-full mx-auto space-y-6">
 
         <!-- =============================================================== -->
-        <!-- TAB 1: QUẢN LÝ DỰ ÁN & TÁC PHẨM                                 -->
+        <!-- TAB 1: DỰ ÁN & TÁC PHẨM (content/projects.json)                 -->
         <!-- =============================================================== -->
         <section id="tab-projects" class="space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slateDark p-4 rounded-2xl border border-white/[0.07]">
             <div class="flex flex-col sm:flex-row gap-3 flex-1">
               <div class="relative flex-1">
                 <i class="fa-solid fa-magnifying-glass text-xs text-[#7C8496] absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                <input id="project-search-input" type="text" placeholder="Tìm tên chương trình, vai trò, đơn vị..." class="cms-input !pl-9" />
+                <input id="project-search-input" type="text" placeholder="Tìm tiêu đề dự án, vai trò đạo diễn, đơn vị..." class="cms-input !pl-9" />
               </div>
               <select id="project-filter-select" class="cms-input sm:w-64">
                 <option value="all">Tất cả nhóm danh mục</option>
@@ -352,7 +346,7 @@
               <button
                 type="button"
                 id="renumber-projects-btn"
-                title="Đánh lại mã số thứ tự #01, #02... theo đúng vị trí hiện tại"
+                title="Đánh lại mã số thứ tự #01, #02... theo vị trí hiện tại"
                 class="px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 hover:border-gold/50 text-xs font-medium text-[#C8CDD8] hover:text-gold-light cursor-pointer"
               >
                 <i class="fa-solid fa-arrow-down-1-9 mr-1"></i>Đánh lại mã #
@@ -363,13 +357,13 @@
                 class="px-4 py-2.5 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider cursor-pointer inline-flex items-center gap-1.5"
               >
                 <i class="fa-solid fa-plus"></i>
-                <span>Thêm tác phẩm mới</span>
+                <span>Thêm dự án mới</span>
               </button>
             </div>
           </div>
 
           <p class="text-xs text-[#8E96A8]">
-            <i class="fa-solid fa-arrows-up-down text-gold mr-1"></i>Mẹo: Bạn có thể kéo thả trực tiếp từng dòng hoặc bấm nút mũi tên <strong>Lên / Xuống</strong> để sắp xếp thứ tự hiển thị trên trang chủ, sau đó bấm <strong>“Lưu &amp; Xuất bản”</strong> ở góc trên bên phải.
+            <i class="fa-solid fa-arrows-up-down text-gold mr-1"></i>Kéo thả dòng hoặc bấm mũi tên <strong>Lên / Xuống</strong> để đổi thứ tự hiển thị tác phẩm. Sau khi thêm/sửa/xóa xong, bấm <strong>“Lưu &amp; Xuất bản”</strong> để cập nhật `content/projects.json` lên GitHub.
           </p>
 
           <!-- Projects List -->
@@ -378,15 +372,15 @@
 
 
         <!-- =============================================================== -->
-        <!-- TAB 2: QUẢN LÝ BÀI VIẾT / GÓC CHIA SẺ                           -->
+        <!-- TAB 2: BÀI VIẾT & CHIA SẺ (content/posts.json)                  -->
         <!-- =============================================================== -->
         <section id="tab-posts" class="hidden space-y-5">
           <!-- Post List View -->
           <div id="posts-list-view" class="space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slateDark p-4 rounded-2xl border border-white/[0.07]">
               <div>
-                <h3 class="text-sm font-semibold text-ivory">Danh sách Bài viết &amp; Góc chia sẻ chuyên môn</h3>
-                <p class="text-xs text-[#8E96A8] mt-0.5">Mỗi bài viết được lưu thành tệp Markdown chuẩn trong <code>content/posts/</code>.</p>
+                <h3 class="text-sm font-semibold text-ivory">Danh sách Bài viết &amp; Góc chia sẻ (<code>content/posts.json</code>)</h3>
+                <p class="text-xs text-[#8E96A8] mt-0.5">Quản lý toàn bộ bài viết chuyên môn hiển thị tại mục Góc Chia Sẻ trên trang chủ.</p>
               </div>
               <button
                 type="button"
@@ -394,7 +388,7 @@
                 class="px-4 py-2.5 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider cursor-pointer inline-flex items-center gap-1.5 shrink-0"
               >
                 <i class="fa-solid fa-pen-to-square"></i>
-                <span>Viết bài chia sẻ mới</span>
+                <span>Soạn bài viết mới</span>
               </button>
             </div>
 
@@ -410,7 +404,7 @@
               </button>
               <div class="flex items-center gap-2">
                 <button type="button" id="save-post-draft-btn" class="px-5 py-2 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider cursor-pointer">
-                  <i class="fa-solid fa-check mr-1.5"></i>Xác nhận lưu bài viết này
+                  <i class="fa-solid fa-check mr-1.5"></i>Xác nhận lưu bài viết
                 </button>
               </div>
             </div>
@@ -418,10 +412,10 @@
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div class="lg:col-span-2">
                 <label class="cms-label">Tiêu đề bài viết <span class="text-gold">*</span></label>
-                <input id="post-title-input" type="text" placeholder="Nhập tiêu đề bài viết chuyên môn..." class="cms-input text-base font-semibold" />
+                <input id="post-title-input" type="text" placeholder="Nhập tiêu đề bài viết chia sẻ..." class="cms-input text-base font-semibold" />
               </div>
               <div>
-                <label class="cms-label">Đường dẫn tệp (Slug)</label>
+                <label class="cms-label">Mã đường dẫn (Slug)</label>
                 <input id="post-slug-input" type="text" placeholder="tu-dong-tao-tu-tieu-de" class="cms-input font-mono text-xs" />
               </div>
             </div>
@@ -457,10 +451,10 @@
                   <input id="post-cover-input" type="text" placeholder="/public/images/uploads/... hoặc https://..." class="cms-input text-xs font-mono" />
                   <div class="flex flex-wrap gap-2">
                     <button type="button" id="post-upload-cover-btn" class="px-3.5 py-2 rounded-lg bg-gold/15 border border-gold/40 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold transition-colors cursor-pointer">
-                      <i class="fa-solid fa-upload mr-1"></i>Tải ảnh từ máy tính
+                      <i class="fa-solid fa-upload mr-1"></i>Chọn ảnh từ máy tính &amp; Upload
                     </button>
                     <button type="button" id="post-pick-cover-btn" class="px-3.5 py-2 rounded-lg bg-obsidian border border-white/15 hover:border-gold/50 text-xs text-[#D5DAE4] cursor-pointer">
-                      <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện ảnh
+                      <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện Ảnh
                     </button>
                   </div>
                 </div>
@@ -469,7 +463,7 @@
 
             <div>
               <label class="cms-label">Đoạn tóm tắt mở đầu (Hiển thị trên thẻ bài viết)</label>
-              <textarea id="post-excerpt-input" rows="2" placeholder="Tóm tắt ngắn gọn 1–2 câu thu hút người đọc..." class="cms-input"></textarea>
+              <textarea id="post-excerpt-input" rows="2" placeholder="Tóm tắt ngắn gọn 1–2 câu giới thiệu bài viết..." class="cms-input"></textarea>
             </div>
 
             <!-- Rich Markdown Toolbar & Split Preview -->
@@ -478,7 +472,7 @@
                 <label class="cms-label !mb-0">Nội dung bài viết chi tiết</label>
                 <div class="flex items-center gap-1 text-xs bg-obsidian p-1 rounded-lg border border-white/10">
                   <button type="button" id="editor-mode-write" class="px-3 py-1 rounded-md bg-gold text-obsidian font-semibold cursor-pointer">Soạn thảo</button>
-                  <button type="button" id="editor-mode-preview" class="px-3 py-1 rounded-md text-[#B2B8C6] hover:text-ivory cursor-pointer">Xem trước bài viết</button>
+                  <button type="button" id="editor-mode-preview" class="px-3 py-1 rounded-md text-[#B2B8C6] hover:text-ivory cursor-pointer">Xem trước</button>
                 </div>
               </div>
 
@@ -500,7 +494,7 @@
               <textarea
                 id="post-body-input"
                 rows="15"
-                placeholder="Viết nội dung bài chia sẻ tại đây... Hỗ trợ định dạng tiêu đề (##), in đậm (**chữ**), trích dẫn (> câu nói) và chèn hình ảnh trực tiếp."
+                placeholder="Nhập nội dung bài viết tại đây... Hỗ trợ tiêu đề (##), in đậm (**chữ**), trích dẫn (> câu nói) và chèn hình ảnh trực tiếp."
                 class="cms-input font-sans leading-relaxed"
               ></textarea>
 
@@ -511,24 +505,70 @@
 
 
         <!-- =============================================================== -->
-        <!-- TAB 3: TIỂU SỬ & HỒ SƠ CÁ NHÂN (content/profile.json)           -->
+        <!-- TAB 3: THƯ VIỆN ẢNH (Upload thẳng lên public/images/uploads/)   -->
+        <!-- =============================================================== -->
+        <section id="tab-media" class="hidden space-y-5">
+          <!-- Direct Upload Dropzone -->
+          <div id="media-dropzone" class="upload-dropzone rounded-3xl p-7 sm:p-10 text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/40 text-gold mx-auto flex items-center justify-center">
+              <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+            </div>
+            <div class="space-y-1">
+              <h3 class="font-editorial text-xl font-bold text-ivory">Upload trực tiếp lên <code class="text-gold text-base font-mono">public/images/uploads/</code></h3>
+              <p class="text-xs sm:text-sm text-[#B2B8C6]">Chọn ảnh từ máy tính hoặc kéo thả vào đây — ảnh sẽ được tải thẳng lên GitHub repository ngay lập tức.</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-1">
+              <label id="media-upload-label" class="px-6 py-3 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider cursor-pointer inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(197,160,89,0.28)]">
+                <i class="fa-solid fa-folder-open"></i>
+                <span id="media-upload-btn-text">Chọn file ảnh từ máy tính &amp; Upload ngay</span>
+                <input id="media-file-input" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+
+              <label class="inline-flex items-center gap-2 text-xs text-[#C8CDD8] cursor-pointer select-none">
+                <input id="media-optimize-toggle" type="checkbox" checked class="accent-[#C5A059] rounded" />
+                <span>Tối ưu chuẩn HD (tối đa 1920px, giúp web tải nhanh)</span>
+              </label>
+            </div>
+
+            <!-- Live Upload Progress Indicator -->
+            <div id="media-upload-progress" class="hidden max-w-md mx-auto p-3 rounded-xl bg-obsidian border border-gold/40 text-xs text-gold-light flex items-center justify-center gap-2.5">
+              <i class="fa-solid fa-circle-notch fa-spin text-gold"></i>
+              <span id="media-upload-progress-text">Đang tải ảnh lên GitHub...</span>
+            </div>
+          </div>
+
+          <!-- Media Gallery Grid -->
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-semibold text-ivory">Hình ảnh đã lưu trong <code>public/images/uploads/</code> (<span id="media-total-label">0</span> tệp)</h4>
+            <button type="button" id="refresh-media-btn" class="text-xs text-[#B2B8C6] hover:text-gold inline-flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-rotate"></i>
+              <span>Làm mới thư viện</span>
+            </button>
+          </div>
+
+          <div id="media-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+        </section>
+
+
+        <!-- =============================================================== -->
+        <!-- TIỆN ÍCH MỞ RỘNG: THÔNG TIN CÁ NHÂN (content/profile.json)      -->
         <!-- =============================================================== -->
         <section id="tab-profile" class="hidden space-y-6">
-          <!-- Card 1: Hero & Portrait -->
           <div class="rounded-2xl bg-slateDark border border-white/[0.08] p-5 sm:p-7 space-y-5">
             <div class="border-b border-white/[0.07] pb-3">
-              <span class="text-[11px] uppercase tracking-widest text-gold font-semibold">Phần 01</span>
+              <span class="text-[11px] uppercase tracking-widest text-gold font-semibold">content/profile.json</span>
               <h3 class="font-editorial text-xl font-bold text-ivory">Màn hình Mở đầu (Hero) &amp; Ảnh Chân Dung</h3>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="cms-label">Danh xưng &amp; Họ tên chính</label>
+                <label class="cms-label">Danh xưng &amp; Họ tên</label>
                 <input id="prof-hero-name" type="text" class="cms-input font-semibold" />
               </div>
               <div>
-                <label class="cms-label">Ba chức danh (Phân cách bằng dấu phẩy)</label>
-                <input id="prof-hero-roles" type="text" placeholder="Đạo diễn Sân khấu - Truyền hình, Giảng viên Đại học, Giám đốc Sự kiện" class="cms-input" />
+                <label class="cms-label">Các chức danh (Phân cách bằng dấu phẩy)</label>
+                <input id="prof-hero-roles" type="text" class="cms-input" />
               </div>
             </div>
 
@@ -538,13 +578,13 @@
             </div>
 
             <div>
-              <label class="cms-label">Đoạn giới thiệu tổng quan (Hero Lead)</label>
+              <label class="cms-label">Đoạn giới thiệu tổng quan</label>
               <textarea id="prof-hero-lead" rows="3" class="cms-input"></textarea>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start pt-2">
               <div class="md:col-span-4">
-                <label class="cms-label">Ảnh chân dung / Nghệ thuật tại Hero</label>
+                <label class="cms-label">Ảnh chân dung Hero</label>
                 <img id="prof-hero-portrait-preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" class="w-full aspect-[4/5] object-cover rounded-2xl bg-obsidian border border-gold/30" />
               </div>
               <div class="md:col-span-8 space-y-3.5">
@@ -557,7 +597,7 @@
                     <i class="fa-solid fa-upload mr-1"></i>Tải ảnh chân dung từ máy tính
                   </button>
                   <button type="button" data-pick-target="prof-hero-portrait" data-preview-target="prof-hero-portrait-preview" class="quick-pick-btn px-3.5 py-2 rounded-lg bg-obsidian border border-white/15 hover:border-gold/50 text-xs text-[#D5DAE4] cursor-pointer">
-                    <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện ảnh
+                    <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện Ảnh
                   </button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -578,11 +618,9 @@
             </div>
           </div>
 
-          <!-- Card 2: Tiểu sử & Hành trình -->
           <div class="rounded-2xl bg-slateDark border border-white/[0.08] p-5 sm:p-7 space-y-5">
             <div class="border-b border-white/[0.07] pb-3">
-              <span class="text-[11px] uppercase tracking-widest text-gold font-semibold">Phần 02</span>
-              <h3 class="font-editorial text-xl font-bold text-ivory">Hành Trình Sự Nghiệp &amp; Tiểu Sử</h3>
+              <h3 class="font-editorial text-xl font-bold text-ivory">Tiểu Sử, Giảng Dạy, Điều Hành &amp; Liên Hệ</h3>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
@@ -600,16 +638,16 @@
                     <i class="fa-solid fa-upload mr-1"></i>Tải ảnh từ máy tính
                   </button>
                   <button type="button" data-pick-target="prof-about-image" data-preview-target="prof-about-image-preview" class="quick-pick-btn px-3.5 py-2 rounded-lg bg-obsidian border border-white/15 hover:border-gold/50 text-xs text-[#D5DAE4] cursor-pointer">
-                    <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện ảnh
+                    <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện Ảnh
                   </button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label class="cms-label"> Huy hiệu mốc năm</label>
+                    <label class="cms-label">Huy hiệu mốc năm</label>
                     <input id="prof-about-badge" type="text" class="cms-input" />
                   </div>
                   <div>
-                    <label class="cms-label">Chú thích ảnh tác nghiệp</label>
+                    <label class="cms-label">Chú thích ảnh</label>
                     <input id="prof-about-note" type="text" class="cms-input" />
                   </div>
                 </div>
@@ -617,30 +655,22 @@
             </div>
 
             <div>
-              <label class="cms-label">Đoạn tiểu sử chính (Chân dung nghề nghiệp)</label>
+              <label class="cms-label">Đoạn tiểu sử chính</label>
               <textarea id="prof-about-lead" rows="4" class="cms-input"></textarea>
             </div>
 
             <div>
-              <label class="cms-label">Đoạn tiểu sử bổ trợ (Triết lý nghề nghiệp)</label>
+              <label class="cms-label">Đoạn tiểu sử bổ trợ</label>
               <textarea id="prof-about-secondary" rows="3" class="cms-input"></textarea>
             </div>
-          </div>
 
-          <!-- Card 3: Giảng dạy & Điều hành + Liên hệ -->
-          <div class="rounded-2xl bg-slateDark border border-white/[0.08] p-5 sm:p-7 space-y-5">
-            <div class="border-b border-white/[0.07] pb-3">
-              <span class="text-[11px] uppercase tracking-widest text-gold font-semibold">Phần 03</span>
-              <h3 class="font-editorial text-xl font-bold text-ivory">Giảng Dạy, Điều Hành &amp; Thông Tin Liên Hệ</h3>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/[0.06]">
               <div>
                 <label class="cms-label">Đơn vị giảng dạy chính</label>
                 <input id="prof-acad-main" type="text" class="cms-input" />
               </div>
               <div>
-                <label class="cms-label">Đơn vị giảng dạy kiêm nhiệm / nguyên giảng viên</label>
+                <label class="cms-label">Đơn vị giảng dạy phụ / nguyên giảng viên</label>
                 <input id="prof-acad-sub" type="text" class="cms-input" />
               </div>
               <div>
@@ -651,11 +681,8 @@
                 <label class="cms-label">Hệ sinh thái / Tập đoàn</label>
                 <input id="prof-lead-sub" type="text" class="cms-input" />
               </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/[0.06]">
               <div>
-                <label class="cms-label">Email tiếp nhận hợp tác</label>
+                <label class="cms-label">Email liên hệ hợp tác</label>
                 <input id="prof-contact-email" type="email" class="cms-input" />
               </div>
               <div>
@@ -665,13 +692,13 @@
             </div>
 
             <div>
-              <label class="cms-label">Các từ khóa lĩnh vực hợp tác (Phân cách bằng dấu phẩy)</label>
+              <label class="cms-label">Các thẻ lĩnh vực hợp tác (Phân cách bằng dấu phẩy)</label>
               <input id="prof-contact-tags" type="text" class="cms-input" />
             </div>
 
             <div class="flex justify-end pt-2">
               <button type="button" id="apply-profile-btn" class="px-5 py-2.5 rounded-xl bg-gold/20 border border-gold hover:bg-gold hover:text-obsidian text-gold-light font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer">
-                <i class="fa-solid fa-check mr-1.5"></i>Ghi nhận thay đổi Hồ sơ (Chờ Xuất bản)
+                <i class="fa-solid fa-check mr-1.5"></i>Xác nhận thay đổi Thông tin Cá nhân
               </button>
             </div>
           </div>
@@ -679,52 +706,11 @@
 
 
         <!-- =============================================================== -->
-        <!-- TAB 4: THƯ VIỆN HÌNH ẢNH (public/images/uploads/)               -->
-        <!-- =============================================================== -->
-        <section id="tab-media" class="hidden space-y-5">
-          <!-- Upload Dropzone -->
-          <div id="media-dropzone" class="upload-dropzone rounded-3xl p-7 sm:p-10 text-center space-y-4">
-            <div class="w-14 h-14 rounded-2xl bg-gold/15 border border-gold/40 text-gold mx-auto flex items-center justify-center">
-              <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
-            </div>
-            <div class="space-y-1">
-              <h3 class="font-editorial text-xl font-bold text-ivory">Tải hình ảnh lên thư mục <code class="text-gold text-base font-mono">public/images/uploads/</code></h3>
-              <p class="text-xs sm:text-sm text-[#B2B8C6]">Kéo thả một hoặc nhiều ảnh (.JPG, .PNG, .WEBP, .SVG) vào khung này hoặc chọn trực tiếp từ máy tính.</p>
-            </div>
-
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-1">
-              <label class="px-6 py-3 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider cursor-pointer inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(197,160,89,0.28)]">
-                <i class="fa-solid fa-folder-open"></i>
-                <span>Chọn file ảnh từ máy tính</span>
-                <input id="media-file-input" type="file" accept="image/*" multiple class="hidden" />
-              </label>
-
-              <label class="inline-flex items-center gap-2 text-xs text-[#C8CDD8] cursor-pointer select-none">
-                <input id="media-optimize-toggle" type="checkbox" checked class="accent-[#C5A059] rounded" />
-                <span>Tự động nén chuẩn HD (tối đa 1920px, tải web siêu nhanh)</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Media Gallery Grid -->
-          <div class="flex items-center justify-between">
-            <h4 class="text-sm font-semibold text-ivory">Ảnh trong kho lưu trữ (<span id="media-total-label">0</span> tệp)</h4>
-            <button type="button" id="refresh-media-btn" class="text-xs text-[#B2B8C6] hover:text-gold inline-flex items-center gap-1.5 cursor-pointer">
-              <i class="fa-solid fa-rotate"></i>
-              <span>Làm mới danh sách</span>
-            </button>
-          </div>
-
-          <div id="media-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
-        </section>
-
-
-        <!-- =============================================================== -->
-        <!-- TAB 5: CẤU HÌNH KẾT NỐI & LỊCH SỬ XUẤT BẢN                     -->
+        <!-- TIỆN ÍCH MỞ RỘNG: TRẠNG THÁI GITHUB & ĐỒNG BỘ                   -->
         <!-- =============================================================== -->
         <section id="tab-settings" class="hidden space-y-6">
           <div class="rounded-2xl bg-slateDark border border-white/[0.08] p-6 space-y-4">
-            <h3 class="font-editorial text-xl font-bold text-ivory">Trạng thái Kết nối GitHub &amp; Tự động Triển khai Vercel</h3>
+            <h3 class="font-editorial text-xl font-bold text-ivory">Trạng thái Kết nối GitHub REST API</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
               <div class="p-4 rounded-xl bg-obsidian border border-white/[0.07]">
                 <p class="text-[#8E96A8] uppercase tracking-wider">Tài khoản GitHub</p>
@@ -741,7 +727,7 @@
             </div>
 
             <div class="pt-2 space-y-2">
-              <label for="settings-deploy-hook" class="cms-label">Vercel Deploy Hook URL (Tùy chọn nâng cao — Không bắt buộc nếu Vercel đã nối Git)</label>
+              <label for="settings-deploy-hook" class="cms-label">Vercel Deploy Hook URL (Tùy chọn bổ trợ)</label>
               <div class="flex flex-col sm:flex-row gap-2.5">
                 <input
                   id="settings-deploy-hook"
@@ -753,25 +739,21 @@
                   Lưu Webhook
                 </button>
               </div>
-              <p class="text-[11px] text-[#7C8496]">
-                Khi dự án Vercel đã kết nối với kho GitHub ở trên, mỗi lần bấm <strong>“Lưu &amp; Xuất bản”</strong> Vercel sẽ tự động build lại website trong ~20–30 giây. Nếu bạn dán thêm Deploy Hook URL tại đây, hệ thống sẽ kích hoạt thêm tín hiệu build tức thì.
-              </p>
             </div>
 
             <div class="pt-3 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
               <div class="text-xs text-[#B2B8C6]">
-                Cần đồng bộ lại toàn bộ khung giao diện website lên kho GitHub?
+                Đẩy toàn bộ mã nguồn giao diện hiện tại và <code>content/*.json</code> lên kho GitHub:
               </div>
               <button type="button" id="manual-sync-all-btn" class="px-4 py-2 rounded-xl bg-obsidian border border-white/15 hover:border-gold/50 text-xs font-semibold text-ivory cursor-pointer">
-                <i class="fa-solid fa-code-commit mr-1.5 text-gold"></i>Đồng bộ toàn bộ tệp giao diện lên GitHub
+                <i class="fa-solid fa-code-commit mr-1.5 text-gold"></i>Đồng bộ toàn bộ Website lên GitHub
               </button>
             </div>
           </div>
 
-          <!-- Recent Commits History -->
           <div class="rounded-2xl bg-slateDark border border-white/[0.08] p-6 space-y-4">
             <div class="flex items-center justify-between">
-              <h3 class="font-editorial text-lg font-bold text-ivory">Lịch sử Xuất bản Gần đây trên GitHub</h3>
+              <h3 class="font-editorial text-lg font-bold text-ivory">Lịch sử Commit Gần đây trên GitHub</h3>
               <button type="button" id="refresh-commits-btn" class="text-xs text-[#B2B8C6] hover:text-gold cursor-pointer">
                 <i class="fa-solid fa-rotate mr-1"></i>Tải lại
               </button>
@@ -788,12 +770,12 @@
 
 
   <!-- ===================================================================== -->
-  <!-- MODAL CHỈNH SỬA / THÊM MỚI DỰ ÁN & TÁC PHẨM                           -->
+  <!-- MODAL THÊM MỚI / SỬA DỰ ÁN & TÁC PHẨM                                 -->
   <!-- ===================================================================== -->
   <div id="project-editor-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
     <div class="w-full max-w-3xl max-h-[92vh] rounded-3xl bg-slateDark border border-gold/35 shadow-2xl flex flex-col overflow-hidden">
       <div class="px-6 py-4 bg-obsidian border-b border-white/[0.08] flex items-center justify-between">
-        <h3 id="project-modal-heading" class="font-editorial text-xl font-bold text-ivory">Chỉnh sửa Tác phẩm</h3>
+        <h3 id="project-modal-heading" class="font-editorial text-xl font-bold text-ivory">Chỉnh sửa Dự án</h3>
         <button type="button" id="close-project-editor-btn" class="w-8 h-8 rounded-full bg-slateDark border border-white/15 text-[#C8CDD8] hover:text-gold flex items-center justify-center cursor-pointer">
           <i class="fa-solid fa-xmark text-sm"></i>
         </button>
@@ -804,7 +786,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
           <div class="sm:col-span-3">
-            <label class="cms-label">Tên chương trình / Tác phẩm <span class="text-gold">*</span></label>
+            <label class="cms-label">Tiêu đề Dự án / Chương trình <span class="text-gold">*</span></label>
             <input id="proj-edit-title" type="text" required placeholder="Ví dụ: Cầu truyền hình Dấu Chân Phía Trước" class="cms-input font-semibold" />
           </div>
           <div>
@@ -819,7 +801,7 @@
             <select id="proj-edit-category" class="cms-input"></select>
           </div>
           <div>
-            <label class="cms-label">Vai trò đảm nhiệm <span class="text-gold">*</span></label>
+            <label class="cms-label">Vai trò đạo diễn <span class="text-gold">*</span></label>
             <input id="proj-edit-role" type="text" required placeholder="Tổng đạo diễn / Đạo diễn sân khấu..." class="cms-input" />
           </div>
         </div>
@@ -837,17 +819,17 @@
 
         <!-- Project Image -->
         <div>
-          <label class="cms-label">Hình ảnh đại diện chương trình</label>
+          <label class="cms-label">Ảnh minh họa dự án</label>
           <div class="flex flex-col sm:flex-row gap-3.5 items-start">
             <img id="proj-edit-img-preview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" class="w-full sm:w-44 aspect-[16/10] object-cover rounded-xl bg-obsidian border border-white/10 shrink-0" />
             <div class="flex-1 w-full space-y-2">
               <input id="proj-edit-image" type="text" placeholder="/public/images/uploads/... hoặc https://..." class="cms-input font-mono text-xs" />
               <div class="flex flex-wrap gap-2">
                 <button type="button" id="proj-upload-img-btn" class="px-3.5 py-2 rounded-lg bg-gold/15 border border-gold/40 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold cursor-pointer">
-                  <i class="fa-solid fa-upload mr-1"></i>Tải ảnh từ máy tính
+                  <i class="fa-solid fa-upload mr-1"></i>Chọn ảnh từ máy tính &amp; Upload
                 </button>
                 <button type="button" id="proj-pick-img-btn" class="px-3.5 py-2 rounded-lg bg-obsidian border border-white/15 hover:border-gold/50 text-xs text-[#D5DAE4] cursor-pointer">
-                  <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện ảnh
+                  <i class="fa-regular fa-images mr-1"></i>Chọn từ Thư viện Ảnh
                 </button>
               </div>
               <input id="proj-edit-img-note" type="text" placeholder="Chú thích ngắn dưới ảnh (tùy chọn)..." class="cms-input text-xs" />
@@ -861,13 +843,13 @@
         </div>
 
         <div>
-          <label class="cms-label">Mô tả tổng quan &amp; Dấu ấn đạo diễn (Hiển thị khi mở chi tiết)</label>
+          <label class="cms-label">Mô tả tổng quan &amp; Dấu ấn đạo diễn</label>
           <textarea id="proj-edit-description" rows="4" class="cms-input"></textarea>
         </div>
 
         <div>
-          <label class="cms-label">Điểm nhấn nghệ thuật &amp; Sản xuất (Mỗi dòng là 1 gạch đầu dòng)</label>
-          <textarea id="proj-edit-highlights" rows="4" placeholder="Mỗi dòng tương ứng với một dấu ấn nổi bật..." class="cms-input"></textarea>
+          <label class="cms-label">Điểm nhấn nghệ thuật &amp; Sản xuất (Mỗi dòng 1 ý)</label>
+          <textarea id="proj-edit-highlights" rows="4" placeholder="Mỗi dòng tương ứng một gạch đầu dòng..." class="cms-input"></textarea>
         </div>
       </form>
 
@@ -876,7 +858,7 @@
           Hủy bỏ
         </button>
         <button type="button" id="save-project-editor-btn" class="px-6 py-2.5 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider cursor-pointer">
-          <i class="fa-solid fa-check mr-1.5"></i>Lưu tác phẩm
+          <i class="fa-solid fa-check mr-1.5"></i>Lưu dự án
         </button>
       </div>
     </div>
@@ -889,7 +871,7 @@
   <div id="media-picker-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
     <div class="w-full max-w-3xl max-h-[88vh] rounded-3xl bg-slateDark border border-gold/35 shadow-2xl flex flex-col overflow-hidden">
       <div class="px-6 py-4 bg-obsidian border-b border-white/[0.08] flex items-center justify-between">
-        <h3 class="font-editorial text-lg font-bold text-ivory">Chọn hình ảnh từ <code class="text-gold text-sm font-mono">public/images/uploads/</code></h3>
+        <h3 class="font-editorial text-lg font-bold text-ivory">Chọn ảnh từ <code class="text-gold text-sm font-mono">public/images/uploads/</code></h3>
         <button type="button" id="close-media-picker-btn" class="w-8 h-8 rounded-full bg-slateDark border border-white/15 text-[#C8CDD8] hover:text-gold flex items-center justify-center cursor-pointer">
           <i class="fa-solid fa-xmark text-sm"></i>
         </button>
@@ -897,9 +879,9 @@
 
       <div class="p-6 overflow-y-auto flex-1 space-y-4">
         <div class="flex items-center justify-between gap-3">
-          <p class="text-xs text-[#B2B8C6]">Nhấp vào một ảnh bên dưới để chọn hoặc tải ảnh mới trực tiếp từ máy tính:</p>
+          <p class="text-xs text-[#B2B8C6]">Nhấp chọn một ảnh đã tải lên hoặc upload ảnh mới trực tiếp từ máy tính:</p>
           <label class="px-3.5 py-2 rounded-lg bg-metallic-gold text-obsidian font-bold text-xs cursor-pointer shrink-0">
-            <i class="fa-solid fa-upload mr-1"></i>Tải ảnh mới
+            <i class="fa-solid fa-upload mr-1"></i>Upload ảnh mới
             <input id="picker-upload-input" type="file" accept="image/*" class="hidden" />
           </label>
         </div>
@@ -920,8 +902,8 @@
             <i class="fa-solid fa-cloud-arrow-up"></i>
           </div>
           <div>
-            <h3 class="font-editorial text-xl font-bold text-ivory">Lưu &amp; Xuất Bản Lên Website</h3>
-            <p class="text-xs text-[#8E96A8]">Tự động commit lên GitHub &amp; kích hoạt Vercel cập nhật</p>
+            <h3 class="font-editorial text-xl font-bold text-ivory">Lưu &amp; Xuất Bản Lên GitHub</h3>
+            <p class="text-xs text-[#8E96A8]">Tự động commit thay đổi &amp; kích hoạt Vercel cập nhật website</p>
           </div>
         </div>
         <button type="button" id="close-publish-modal-btn" class="text-[#8E96A8] hover:text-ivory cursor-pointer">
@@ -930,18 +912,18 @@
       </div>
 
       <div class="space-y-3">
-        <p class="text-xs font-semibold uppercase tracking-wider text-gold">Các mục sẽ được xuất bản:</p>
+        <p class="text-xs font-semibold uppercase tracking-wider text-gold">Các tệp dữ liệu sẽ được commit:</p>
         <ul id="publish-changes-summary" class="max-h-40 overflow-y-auto space-y-1.5 text-xs text-[#D5DAE4] bg-obsidian p-3.5 rounded-xl border border-white/[0.07]"></ul>
       </div>
 
       <div>
-        <label for="publish-commit-msg" class="cms-label">Ghi chú phiên cập nhật (Commit message)</label>
+        <label for="publish-commit-msg" class="cms-label">Ghi chú Commit trên GitHub</label>
         <input id="publish-commit-msg" type="text" value="Cập nhật nội dung website từ trang Quản trị (/admin)" class="cms-input" />
       </div>
 
       <div id="publish-progress-box" class="hidden p-3.5 rounded-xl bg-obsidian border border-gold/30 text-xs text-gold-light flex items-center gap-2.5">
         <i class="fa-solid fa-circle-notch fa-spin text-gold"></i>
-        <span id="publish-progress-text">Đang đồng bộ dữ liệu lên GitHub...</span>
+        <span id="publish-progress-text">Đang gửi commit lên GitHub...</span>
       </div>
 
       <div class="flex items-center justify-end gap-3 pt-2">
@@ -950,7 +932,7 @@
         </button>
         <button type="button" id="confirm-publish-btn" class="px-6 py-2.5 rounded-xl bg-metallic-gold text-obsidian font-bold text-xs uppercase tracking-wider cursor-pointer inline-flex items-center gap-2">
           <i class="fa-solid fa-paper-plane"></i>
-          <span>Xuất Bản Ngay</span>
+          <span>Lưu &amp; Xuất Bản Ngay</span>
         </button>
       </div>
     </div>

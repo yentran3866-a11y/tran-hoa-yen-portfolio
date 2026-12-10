@@ -7,7 +7,7 @@
  * Toàn bộ dữ liệu được quản lý tập trung tại:
  *   - ./content/profile.json       (Tiểu sử, Hero, Học vấn, Giảng dạy, Liên hệ)
  *   - ./content/projects.json      (Danh mục & các Dự án / Tác phẩm tiêu biểu)
- *   - ./content/posts/index.json   (Danh sách bài viết Góc chia sẻ & file .md)
+ *   - ./content/posts.json         (Danh sách & nội dung các bài viết Chia sẻ)
  *   - ./public/images/uploads/     (Thư viện hình ảnh tải lên từ /admin)
  * ============================================================================
  */
@@ -20,7 +20,6 @@ let DIRECTOR_EMAIL = 'yentran.3866@gmail.com';
 
 let activeCategory = 'all';
 let currentModalProjectId = null;
-const postMarkdownCache = new Map();
 
 // ============================================================================
 // INITIALIZATION
@@ -48,7 +47,7 @@ async function loadCmsContent() {
   const [profileRes, projectsRes, postsRes] = await Promise.allSettled([
     fetchJsonNoCache('./content/profile.json'),
     fetchJsonNoCache('./content/projects.json'),
-    fetchJsonNoCache('./content/posts/index.json')
+    fetchJsonNoCache('./content/posts.json')
   ]);
 
   if (profileRes.status === 'fulfilled' && profileRes.value) {
@@ -792,7 +791,8 @@ window.openPostModal = async function openPostModal(slug) {
 
   const contentEl = document.getElementById('post-modal-content');
   if (contentEl) {
-    contentEl.innerHTML = `<div class="py-8 text-center text-xs text-[#8E96A8]"><i class="fa-solid fa-circle-notch fa-spin text-gold mr-2"></i>Đang tải nội dung bài viết...</div>`;
+    const rawBody = post.content || post.body || post.excerpt || '';
+    contentEl.innerHTML = renderMarkdownToHtml(stripFrontmatter(rawBody));
   }
 
   modal.classList.remove('hidden');
@@ -802,26 +802,6 @@ window.openPostModal = async function openPostModal(slug) {
 
   const scrollBody = document.getElementById('post-modal-scroll-body');
   if (scrollBody) scrollBody.scrollTop = 0;
-
-  try {
-    let mdText = postMarkdownCache.get(post.slug);
-    if (!mdText) {
-      const mdPath = post.file ? `./${post.file.replace(/^\.?\//, '')}` : `./content/posts/${post.slug}.md`;
-      const res = await fetch(`${mdPath}?t=${Date.now()}`, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      mdText = await res.text();
-      postMarkdownCache.set(post.slug, mdText);
-    }
-    if (contentEl) {
-      contentEl.innerHTML = renderMarkdownToHtml(stripFrontmatter(mdText));
-    }
-  } catch (_) {
-    if (contentEl) {
-      contentEl.innerHTML = post.body
-        ? renderMarkdownToHtml(post.body)
-        : `<p>${escapeHtml(post.excerpt || 'Không thể tải nội dung chi tiết bài viết.')}</p>`;
-    }
-  }
 };
 
 window.closePostModal = function closePostModal() {
