@@ -14,9 +14,9 @@
       "Giảng viên Đại học",
       "Giám đốc Sự kiện"
     ],
-    "manifesto": "“18 Năm Kiến Tạo Cảm Xúc Nghệ Thuật & Truyền Lửa Thế Hệ Sáng Tạo (2008 – 2026)”",
-    "lead": "Sự giao thoa chuẩn mực giữa bản lĩnh điều phối phòng máy truyền hình trực tiếp tại VTV9, tư duy dàn dựng đại cảnh sân khấu quốc gia, chiến lược điều hành sự kiện tại IGC (GPG) và tâm huyết sư phạm thực chiến trên giảng đường đại học.",
-    "portraitImage": "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1400&q=85",
+    "manifesto": "Nghệ thuật không chỉ để ngắm - Để cảm, để yêu, để sống",
+    "lead": "Sự giao thoa chuẩn mực giữa bản lĩnh điều phối phòng máy truyền hình trực tiếp tại VTV9, tư duy dàn dựng đại cảnh sân khấu quốc gia, chiến lược điều hành sự kiện tại IGC (GPG) và tâm huyết sư phạm thực chiến trên giảng đường đại học. https://www.hutech.edu.vn/homepage/hoat-dong-sinh-vien/14617041-ven-man-ong-kinh-dao-dien-sinh-vien-khoa-quan-tri-du-lich-nha-hang-khach-san-tang-cuong-tri-thuc-ngh",
+    "portraitImage": "/public/images/uploads/chan-dung-3.jpg",
     "portraitAlt": "Không gian ánh sáng nghệ thuật sân khấu và truyền hình — ThS. Trần Hoà Yên",
     "liveTag": "LIVE STAGE & TV",
     "timecode": "2008 — 2026",
@@ -48,12 +48,12 @@
   },
   "about": {
     "sectionTitle": "Hành Trình Sự Nghiệp & Nền Tảng Học Thuật",
-    "image": "https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1200&q=85",
+    "image": "/public/images/uploads/truong-dai-hoc-hutech-3.jpg",
     "imageAlt": "Hoạt động đạo diễn truyền hình và sân khấu — ThS. Trần Hoà Yên",
     "imageBadge": "Từ năm 2008 – Nay",
     "imageNote": "Tư liệu nghệ thuật sân khấu & điện ảnh",
     "bioTitle": "Chân Dung Nghề Nghiệp",
-    "bioLead": "ThS. Trần Hoà Yên là Biên tập viên, Đạo diễn Truyền hình và Đạo diễn Sân khấu tại Phòng Đạo diễn - Quay phim, Trung tâm Truyền hình Việt Nam khu vực Nam Bộ (VTV9) từ năm 2008. Đồng thời là Director (Program - Event) tại IGC (thuộc hệ sinh thái Genuine Partner Group - GPG) và Giảng viên thỉnh giảng/cơ hữu chuyên ngành Sự kiện - Truyền thông.",
+    "bioLead": "ThS. Trần Hoà Yên là Biên tập viên, Đạo diễn Truyền hình và Đạo diễn Sân khấu tại Phòng Đạo diễn - Quay phim, Trung tâm Truyền hình Việt Nam khu vực Nam Bộ (VTV9) từ năm 2008. Đồng thời là Giảng viên thỉnh giảng/cơ hữu chuyên ngành Sự kiện - Truyền thông.",
     "bioSecondary": "Xuyên suốt hành trình 18 năm (2008 – 2026), mỗi tác phẩm mang dấu ấn Trần Hoà Yên đều là sự kết hợp chặt chẽ giữa kỷ luật sóng truyền hình trực tiếp chính xác từng tích tắc, thẩm mỹ dàn cảnh sân khấu giàu cảm xúc và tư duy quản trị văn hóa bài bản.",
     "pillarsTitle": "Ba Trụ Cột Sự Nghiệp Hiện Tại",
     "pillars": [
@@ -97,7 +97,7 @@
       "badge": "Academic Pillar",
       "title": "Giảng Viên Đại Học",
       "institutionLabel": "Đơn vị giảng dạy",
-      "institutionMain": "Trường Đại học Công nghệ TP.HCM (HUTECH)",
+      "institutionMain": "Trường Đại học Công nghệ TP.HCM (HUTECH) https://www.hutech.edu.vn/homepage/hoat-dong-sinh-vien/14617041-ven-man-ong-kinh-dao-dien-sinh-vien-khoa-quan-tri-du-lich-nha-hang-khach-san-tang-cuong-tri-thuc-ngh",
       "institutionSub": "& Nguyên Giảng viên Khoa Truyền thông Sáng tạo – Đại học Nguyễn Tất Thành",
       "courses": [
         {
@@ -128,8 +128,8 @@
       "badge": "Executive Leadership",
       "title": "Giám Đốc Sự Kiện",
       "orgLabel": "Chức danh & Tổ chức điều hành",
-      "orgMain": "Director (Program - Event) — IGC",
-      "orgSub": "Thuộc hệ sinh thái Genuine Partner Group (GPG)",
+      "orgMain": "Director (Program - Event)",
+      "orgSub": "",
       "domains": [
         {
           "code": "STRATEGY",
