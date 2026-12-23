@@ -35,6 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://images.unsplash.com" />
+  <link rel="preconnect" href="https://media.hoayendirector.com" crossorigin />
 
   <!-- Google Fonts: Playfair Display (Editorial Art) & Plus Jakarta Sans (Body) -->
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -219,6 +220,20 @@
     <!-- =================================================================== -->
     <section id="hero" class="relative min-h-[680px] lg:min-h-[860px] flex flex-col justify-center pt-28 pb-16 lg:pt-36 lg:pb-20 overflow-hidden stage-spotlight editorial-grid-bg">
 
+      <!-- Optional Ambient Full-Stage Showreel Background Video (R2 HTML5 Video) -->
+      <div id="cms-hero-bg-video-layer" class="hidden pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <video
+          id="cms-hero-bg-video"
+          muted
+          loop
+          playsinline
+          preload="metadata"
+          aria-hidden="true"
+          class="w-full h-full object-cover opacity-0 transition-opacity duration-1000 scale-105 brightness-50"
+        ></video>
+        <div class="absolute inset-0 bg-gradient-to-b from-obsidian/85 via-obsidian/75 to-obsidian"></div>
+      </div>
+
       <!-- Ambient Stage Lighting Glows -->
       <div class="pointer-events-none absolute -top-24 left-1/3 w-[520px] h-[520px] rounded-full bg-gold/[0.08] blur-[130px]"></div>
       <div class="pointer-events-none absolute bottom-10 right-10 w-[420px] h-[420px] rounded-full bg-gold/[0.05] blur-[120px]"></div>
@@ -264,14 +279,26 @@
               Sự giao thoa chuẩn mực giữa bản lĩnh điều phối phòng máy truyền hình trực tiếp tại <strong class="text-ivory font-semibold">VTV9</strong>, tư duy dàn dựng đại cảnh sân khấu quốc gia, chiến lược điều hành sự kiện tại <strong class="text-ivory font-semibold">IGC (GPG)</strong> và tâm huyết sư phạm thực chiến trên giảng đường đại học.
             </p>
 
-            <!-- Primary & Secondary CTA Buttons -->
-            <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
-              <a href="#portfolio" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-metallic-gold text-obsidian font-bold text-sm uppercase tracking-wider shadow-[0_10px_30px_rgba(197,160,89,0.32)] hover:shadow-[0_14px_38px_rgba(197,160,89,0.48)] transition-all duration-300 transform hover:-translate-y-0.5">
+            <!-- Primary & Secondary CTA Buttons (+ Showreel Button when configured) -->
+            <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-2">
+              <a href="#portfolio" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-4 rounded-full bg-metallic-gold text-obsidian font-bold text-sm uppercase tracking-wider shadow-[0_10px_30px_rgba(197,160,89,0.32)] hover:shadow-[0_14px_38px_rgba(197,160,89,0.48)] transition-all duration-300 transform hover:-translate-y-0.5">
                 <span>Khám Phá Tác Phẩm</span>
                 <i class="fa-solid fa-clapperboard text-xs" aria-hidden="true"></i>
               </a>
 
-              <a href="#contact" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-slateDark hover:bg-slateElevated text-ivory border border-gold/40 hover:border-gold font-semibold text-sm uppercase tracking-wider transition-all duration-300 transform hover:-translate-y-0.5">
+              <button
+                id="cms-hero-showreel-btn"
+                type="button"
+                onclick="openShowreelModal()"
+                class="hidden w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-4 rounded-full bg-obsidian/90 hover:bg-slateElevated text-gold-light border border-gold/60 hover:border-gold font-bold text-sm uppercase tracking-wider shadow-[0_8px_28px_rgba(197,160,89,0.18)] transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer"
+              >
+                <span class="w-6 h-6 rounded-full bg-gold/20 border border-gold/60 flex items-center justify-center">
+                  <i class="fa-solid fa-play text-[10px] text-gold pl-0.5" aria-hidden="true"></i>
+                </span>
+                <span>Xem Showreel</span>
+              </button>
+
+              <a href="#contact" class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-4 rounded-full bg-slateDark hover:bg-slateElevated text-ivory border border-gold/40 hover:border-gold font-semibold text-sm uppercase tracking-wider transition-all duration-300 transform hover:-translate-y-0.5">
                 <span>Kết Nối Hợp Tác</span>
                 <i class="fa-regular fa-paper-plane text-xs text-gold" aria-hidden="true"></i>
               </a>
@@ -286,12 +313,7 @@
 
               <!-- Main Stage Visual Frame -->
               <div class="relative rounded-2xl bg-slateDark p-2.5 border border-gold/30 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.95)]">
-                <div class="relative aspect-[4/5] rounded-xl overflow-hidden bg-obsidian">
-                  <!--
-                    CHÚ THÍCH THAY ẢNH CHÂN DUNG ĐẠO DIỄN TẠI HERO:
-                    Thay thuộc tính đường dẫn ảnh bên dưới bằng ảnh chân dung thật của ThS. Trần Hoà Yên
-                    (ví dụ đặt file tại: assets/chan-dung-tran-hoa-yen.jpg)
-                  -->
+                <div class="relative aspect-[4/5] rounded-xl overflow-hidden bg-obsidian group/heroframe">
                   <img
                     id="cms-hero-portrait"
                     src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1400&q=85"
@@ -299,7 +321,27 @@
                     fetchpriority="high"
                     class="w-full h-full object-cover object-center brightness-90 contrast-105"
                   />
-                  <div class="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/35 to-transparent"></div>
+                  <!-- Showreel Background Video inside Stage Frame (if R2 .mp4 configured) -->
+                  <video
+                    id="cms-hero-frame-video"
+                    muted
+                    loop
+                    playsinline
+                    preload="metadata"
+                    class="hidden absolute inset-0 w-full h-full object-cover object-center opacity-0 transition-opacity duration-700 brightness-95"
+                  ></video>
+                  <div class="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/35 to-transparent pointer-events-none"></div>
+
+                  <!-- Center Floating Play Showreel Trigger (shown when Showreel exists) -->
+                  <button
+                    id="cms-hero-frame-play-btn"
+                    type="button"
+                    onclick="openShowreelModal()"
+                    aria-label="Phát video Showreel Đạo diễn"
+                    class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-16 h-16 rounded-full bg-obsidian/80 hover:bg-gold text-gold hover:text-obsidian border-2 border-gold shadow-[0_0_36px_rgba(197,160,89,0.45)] backdrop-blur-md flex items-center justify-center transition-all duration-300 hover:scale-110 cursor-pointer"
+                  >
+                    <i class="fa-solid fa-play text-lg pl-1" aria-hidden="true"></i>
+                  </button>
 
                   <!-- Camera Viewfinder Corner Marks -->
                   <span class="viewfinder-corner top-4 left-4 border-t-2 border-l-2"></span>
@@ -1203,16 +1245,35 @@
 
       <!-- Scrollable Modal Body -->
       <div id="modal-scroll-body" class="overflow-y-auto flex-1">
-        <!-- Hero Image inside Modal -->
-        <div class="relative aspect-[16/9] bg-obsidian overflow-hidden">
+        <!-- Hero Image / Video Stage inside Modal -->
+        <div id="modal-media-stage" class="relative aspect-[16/9] bg-obsidian overflow-hidden">
           <img
             id="modal-image"
             src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
             alt=""
             class="w-full h-full object-cover"
           />
-          <div class="absolute inset-0 bg-gradient-to-t from-slateDark via-transparent to-transparent"></div>
-          <div class="absolute bottom-3 left-5 right-5">
+          <div id="modal-image-gradient" class="absolute inset-0 bg-gradient-to-t from-slateDark via-transparent to-transparent pointer-events-none"></div>
+
+          <!-- Play Video Trigger Overlay (displayed when project has R2 .mp4 or YouTube link) -->
+          <button
+            id="modal-video-play-btn"
+            type="button"
+            onclick="playActiveModalVideo()"
+            class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-obsidian/35 hover:bg-obsidian/45 transition-colors cursor-pointer group/play"
+          >
+            <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-obsidian/85 group-hover/play:bg-gold text-gold group-hover/play:text-obsidian border-2 border-gold shadow-[0_0_40px_rgba(197,160,89,0.5)] backdrop-blur-md flex items-center justify-center transition-all duration-300 group-hover/play:scale-105">
+              <i class="fa-solid fa-play text-xl sm:text-2xl pl-1" aria-hidden="true"></i>
+            </span>
+            <span id="modal-video-play-label" class="px-4 py-1.5 rounded-full bg-obsidian/85 border border-gold/45 text-xs font-semibold uppercase tracking-widest text-gold-light backdrop-blur-md">
+              Phát Video Tác Phẩm
+            </span>
+          </button>
+
+          <!-- Dynamic Video Mount Container (HTML5 <video> or YouTube <iframe>) -->
+          <div id="modal-video-container" class="hidden absolute inset-0 z-20 bg-black flex items-center justify-center"></div>
+
+          <div id="modal-image-note-wrap" class="absolute bottom-3 left-5 right-5 pointer-events-none z-10">
             <p id="modal-image-note" class="text-[11px] text-white/75 italic bg-obsidian/70 backdrop-blur-md inline-block px-3 py-1 rounded-full border border-white/10"></p>
           </div>
         </div>
@@ -1322,6 +1383,8 @@
 
       <!-- Scrollable Article Body -->
       <div id="post-modal-scroll-body" class="overflow-y-auto flex-1">
+        <div id="post-modal-video-wrap" class="hidden relative aspect-[16/9] bg-black overflow-hidden"></div>
+
         <div id="post-modal-cover-wrap" class="relative aspect-[16/8.5] bg-obsidian overflow-hidden">
           <img
             id="post-modal-cover"
@@ -1359,7 +1422,45 @@
     </div>
   </div>
 
-  <!-- Main JavaScript -->
+  <!-- ===================================================================== -->
+  <!-- SHOWREEL CINEMA MODAL (XEM VIDEO SHOWREEL ĐẠO DIỄN FULL 16:9)         -->
+  <!-- ===================================================================== -->
+  <div
+    id="showreel-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Showreel Đạo diễn ThS. Trần Hoà Yên"
+    class="modal-backdrop fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-6"
+  >
+    <div class="modal-panel relative w-full max-w-5xl rounded-3xl bg-slateDark border border-gold/40 shadow-[0_30px_100px_rgba(0,0,0,0.98)] overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-5 sm:px-7 py-3.5 bg-obsidian/95 border-b border-white/[0.08]">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0"></span>
+          <span id="showreel-modal-title" class="font-editorial text-sm sm:text-base font-bold text-gold-light truncate">
+            Director’s Showreel — ThS. Trần Hoà Yên
+          </span>
+        </div>
+        <button
+          id="showreel-close-btn"
+          type="button"
+          onclick="closeShowreelModal()"
+          aria-label="Đóng Showreel"
+          class="w-9 h-9 rounded-full bg-slateDark border border-white/15 hover:border-gold text-[#C8CDD8] hover:text-gold flex items-center justify-center transition-colors cursor-pointer shrink-0"
+        >
+          <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div id="showreel-video-container" class="relative aspect-[16/9] w-full bg-black flex items-center justify-center">
+        <!-- Mounted dynamically (HTML5 <video> from Cloudflare R2 or YouTube <iframe>) -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Supabase Runtime & Main JavaScript -->
+  <script src="./js/env-config.js" defer></script>
+  <script src="./js/vendor/supabase.js" defer></script>
+  <script src="./js/supabase-client.js" defer></script>
   <script src="./js/main.js" defer></script>
 </body>
 </html>

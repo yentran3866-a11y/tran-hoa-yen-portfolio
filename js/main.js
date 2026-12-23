@@ -1,14 +1,13 @@
 /**
  * ============================================================================
  * PORTFOLIO CÁ NHÂN — THS. ĐẠO DIỄN TRẦN HOÀ YÊN
- * File: js/main.js (Static CMS Powered — Đọc dữ liệu từ thư mục ./content/)
+ * File: js/main.js (Supabase Database + Cloudflare R2 Media Streaming)
  * Chủ đề: Cinematic Editorial & Stage Art
  * ============================================================================
- * Toàn bộ dữ liệu được quản lý tập trung tại:
- *   - ./content/profile.json       (Tiểu sử, Hero, Học vấn, Giảng dạy, Liên hệ)
- *   - ./content/projects.json      (Danh mục & các Dự án / Tác phẩm tiêu biểu)
- *   - ./content/posts.json         (Danh sách & nội dung các bài viết Chia sẻ)
- *   - ./public/images/uploads/     (Thư viện hình ảnh tải lên từ /admin)
+ * Nguồn dữ liệu chính:
+ *   - Supabase PostgreSQL: site_profile, project_categories, projects, posts
+ *   - Cloudflare R2 CDN:   https://media.hoayendirector.com/... (Video .mp4 & Ảnh)
+ *   - Fallback an toàn:    ./content/*.json (khi bảng Supabase chưa khởi tạo)
  * ============================================================================
  */
 
@@ -20,6 +19,7 @@ let DIRECTOR_EMAIL = 'yentran.3866@gmail.com';
 
 let activeCategory = 'all';
 let currentModalProjectId = null;
+let heroVideoObserver = null;
 
 // ============================================================================
 // INITIALIZATION
@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initScrollReveal();
   initModalEvents();
   initPostModalEvents();
+  initShowreelModalEvents();
   initContactForm();
   initCopyEmailButton();
 
@@ -43,7 +44,140 @@ async function fetchJsonNoCache(path) {
   return res.json();
 }
 
+function parseVideo(url) {
+  if (window.PortfolioSupabase?.parseVideoSource) {
+    return window.PortfolioSupabase.parseVideoSource(resolveMediaUrl(url));
+  }
+  return { type: 'none', url: '' };
+}
+
+/**
+ * Nạp dữ liệu trực tiếp từ Supabase Database; tự động fallback sang ./content/*.json
+ * nếu Supabase chưa được nhập dữ liệu để website không bao giờ bị trống nội dung.
+ */
 async function loadCmsContent() {
+  let loadedFromSupabase = false;
+
+  try {
+    const supabase = await window.PortfolioSupabase?.getSupabaseClient();
+    if (supabase) {
+      const [profRes, catRes, projRes, postsRes] = await Promise.all([
+        supabase.from('site_profile').select('*').eq('id', 'main').maybeSingle(),
+        supabase
+          .from('project_categories')
+          .select('*')
+          .order('sort_order', { ascending: true }),
+        supabase
+          .from('projects')
+          .select('*')
+          .eq('published', true)
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: true }),
+        supabase
+          .from('posts')
+          .select('*')
+          .eq('published', true)
+          .order('sort_order', { ascending: true })
+          .order('published_date', { ascending: false })
+      ]);
+
+      const hasProfile = !profRes.error && profRes.data;
+      const hasProjects = !projRes.error && Array.isArray(projRes.data) && projRes.data.length > 0;
+      const hasPosts = !postsRes.error && Array.isArray(postsRes.data) && postsRes.data.length > 0;
+
+      if (hasProfile || hasProjects || hasPosts) {
+        loadedFromSupabase = true;
+
+        if (hasProfile) {
+          const row = profRes.data;
+          PROFILE_DATA = {
+            siteMeta: row.site_meta || {},
+            hero: row.hero || {},
+            about: row.about || {},
+            academicLeadership: row.academic_leadership || {},
+            contact: row.contact || {},
+            portfolioHeader: row.portfolio_header || {},
+            postsHeader: row.posts_header || {}
+          };
+          hydrateProfile(PROFILE_DATA);
+
+          if (row.portfolio_header) {
+            setText('cms-portfolio-title', row.portfolio_header.sectionTitle);
+            setText('cms-portfolio-subtitle', row.portfolio_header.sectionSubtitle);
+            setText('cms-portfolio-footnote', row.portfolio_header.footnote);
+          }
+          if (row.posts_header) {
+            setText('cms-posts-title', row.posts_header.sectionTitle);
+            setText('cms-posts-subtitle', row.posts_header.sectionSubtitle);
+          }
+        }
+
+        const rawCats = !catRes.error && Array.isArray(catRes.data) ? catRes.data : [];
+        PORTFOLIO_CATEGORIES = rawCats.length
+          ? rawCats.map((c) => ({
+              id: c.id,
+              label: c.label,
+              fullTitle: c.full_title || c.label
+            }))
+          : [{ id: 'all', label: 'Tất cả tác phẩm', fullTitle: 'Toàn bộ Dự án Tiêu biểu' }];
+
+        if (!PORTFOLIO_CATEGORIES.some((c) => c.id === 'all')) {
+          PORTFOLIO_CATEGORIES.unshift({
+            id: 'all',
+            label: 'Tất cả tác phẩm',
+            fullTitle: 'Toàn bộ Dự án Tiêu biểu'
+          });
+        }
+
+        PORTFOLIO_DATA = (!projRes.error && Array.isArray(projRes.data) ? projRes.data : []).map(
+          (p) => ({
+            id: p.id,
+            code: p.code,
+            category: p.category_id,
+            categoryName: p.category_name,
+            title: p.title,
+            role: p.role,
+            organization: p.organization,
+            format: p.format,
+            image: p.image_url,
+            imagePlaceholderNote: p.image_note,
+            videoUrl: p.video_url || '',
+            videoType: p.video_type || 'none',
+            summary: p.summary,
+            description: p.description,
+            highlights: Array.isArray(p.highlights) ? p.highlights : []
+          })
+        );
+
+        setText('cms-mobile-project-count', String(PORTFOLIO_DATA.length));
+        initFilterTabs();
+        renderPortfolioGrid('all', false);
+
+        POSTS_LIST = (!postsRes.error && Array.isArray(postsRes.data) ? postsRes.data : []).map(
+          (post) => ({
+            id: post.id,
+            slug: post.slug,
+            title: post.title,
+            date: post.published_date,
+            category: post.category,
+            readTime: post.read_time,
+            coverImage: post.cover_image,
+            videoUrl: post.video_url || '',
+            excerpt: post.excerpt,
+            published: post.published !== false,
+            content: post.content
+          })
+        );
+        renderPostsGrid(POSTS_LIST);
+      }
+    }
+  } catch (err) {
+    console.warn('Đang sử dụng dữ liệu tĩnh dự phòng:', err?.message || err);
+  }
+
+  if (loadedFromSupabase) return;
+
+  // Fallback sang dữ liệu tĩnh ./content/*.json khi bảng Supabase chưa được Import
   const [profileRes, projectsRes, postsRes] = await Promise.allSettled([
     fetchJsonNoCache('./content/profile.json'),
     fetchJsonNoCache('./content/projects.json'),
@@ -81,7 +215,7 @@ async function loadCmsContent() {
 }
 
 // ============================================================================
-// MEDIA URL RESOLVER (Hỗ trợ public/images/uploads/ & /images/uploads/)
+// MEDIA URL RESOLVER (Hỗ trợ Cloudflare R2 https://media.hoayendirector.com/... & local)
 // ============================================================================
 function resolveMediaUrl(url) {
   if (!url || typeof url !== 'string') return '';
@@ -109,7 +243,7 @@ function resolveMediaUrl(url) {
 }
 
 // ============================================================================
-// 1. HYDRATE PROFILE, ABOUT, ACADEMIC/LEADERSHIP & CONTACT
+// 1. HYDRATE PROFILE, HERO SHOWREEL, ABOUT, ACADEMIC/LEADERSHIP & CONTACT
 // ============================================================================
 function hydrateProfile(profile) {
   if (!profile) return;
@@ -123,7 +257,7 @@ function hydrateProfile(profile) {
     setText('cms-footer-copyright', profile.siteMeta.copyright);
   }
 
-  // Hero
+  // Hero & Showreel
   if (profile.hero) {
     const h = profile.hero;
     setText('cms-hero-badge', h.badge);
@@ -150,10 +284,13 @@ function hydrateProfile(profile) {
     }
 
     const portraitEl = document.getElementById('cms-hero-portrait');
-    if (portraitEl && h.portraitImage) {
-      portraitEl.src = resolveMediaUrl(h.portraitImage);
+    const resolvedPortrait = resolveMediaUrl(h.portraitImage);
+    if (portraitEl && resolvedPortrait) {
+      portraitEl.src = resolvedPortrait;
       if (h.portraitAlt) portraitEl.alt = h.portraitAlt;
     }
+
+    hydrateHeroShowreel(h, resolvedPortrait);
 
     if (Array.isArray(h.stats) && h.stats.length) {
       const statsEl = document.getElementById('cms-hero-stats');
@@ -310,6 +447,198 @@ function hydrateProfile(profile) {
   }
 }
 
+// ============================================================================
+// HERO SHOWREEL BACKGROUND VIDEO & FULLSCREEN CINEMA SHOWREEL MODAL
+// ============================================================================
+function hydrateHeroShowreel(hero, posterUrl) {
+  const showreelBtn = document.getElementById('cms-hero-showreel-btn');
+  const framePlayBtn = document.getElementById('cms-hero-frame-play-btn');
+  const frameVideo = document.getElementById('cms-hero-frame-video');
+  const bgLayer = document.getElementById('cms-hero-bg-video-layer');
+  const bgVideo = document.getElementById('cms-hero-bg-video');
+
+  const parsed = parseVideo(hero?.showreelVideoUrl || '');
+  const hasShowreel = parsed.type !== 'none';
+
+  if (showreelBtn) showreelBtn.classList.toggle('hidden', !hasShowreel);
+  if (framePlayBtn) framePlayBtn.classList.toggle('hidden', !hasShowreel);
+
+  if (hero?.showreelTitle) {
+    setText('showreel-modal-title', hero.showreelTitle);
+  }
+
+  // Reset background videos first
+  if (heroVideoObserver) {
+    heroVideoObserver.disconnect();
+    heroVideoObserver = null;
+  }
+  [frameVideo, bgVideo].forEach((v) => {
+    if (!v) return;
+    v.pause();
+    v.removeAttribute('src');
+    v.classList.remove('opacity-100');
+    v.classList.add('opacity-0');
+  });
+  frameVideo?.classList.add('hidden');
+  bgLayer?.classList.add('hidden');
+
+  const prefersReducedMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bgEnabled = hero?.showreelBgEnabled !== false;
+  const bgMode = hero?.showreelBgMode || 'frame'; // 'frame' | 'ambient' | 'both' | 'off'
+
+  // Hỗ trợ chạy nền mượt mà bằng thẻ HTML5 <video> cho video tải lên Cloudflare R2
+  if (hasShowreel && parsed.type === 'html5' && bgEnabled && bgMode !== 'off' && !prefersReducedMotion) {
+    const activeVideos = [];
+
+    if ((bgMode === 'frame' || bgMode === 'both') && frameVideo) {
+      if (posterUrl) frameVideo.poster = posterUrl;
+      frameVideo.src = parsed.src;
+      frameVideo.classList.remove('hidden');
+      frameVideo.oncanplay = () => {
+        frameVideo.classList.remove('opacity-0');
+        frameVideo.classList.add('opacity-100');
+      };
+      activeVideos.push(frameVideo);
+    }
+
+    if ((bgMode === 'ambient' || bgMode === 'both') && bgVideo && bgLayer) {
+      if (posterUrl) bgVideo.poster = posterUrl;
+      bgVideo.src = parsed.src;
+      bgLayer.classList.remove('hidden');
+      bgVideo.oncanplay = () => {
+        bgVideo.classList.remove('opacity-0');
+        bgVideo.classList.add('opacity-100');
+      };
+      activeVideos.push(bgVideo);
+    }
+
+    activeVideos.forEach((v) => {
+      v.play().catch(() => {});
+    });
+
+    // Tự động tạm dừng video nền khi cuộn khỏi vùng Hero để tối ưu hiệu năng
+    const heroSection = document.getElementById('hero');
+    if (heroSection && activeVideos.length && 'IntersectionObserver' in window) {
+      heroVideoObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            activeVideos.forEach((v) => {
+              if (entry.isIntersecting) {
+                v.play().catch(() => {});
+              } else {
+                v.pause();
+              }
+            });
+          });
+        },
+        { threshold: 0.08 }
+      );
+      heroVideoObserver.observe(heroSection);
+    }
+  }
+}
+
+window.openShowreelModal = function openShowreelModal() {
+  const rawUrl = PROFILE_DATA?.hero?.showreelVideoUrl || '';
+  const parsed = parseVideo(rawUrl);
+  if (parsed.type === 'none') return;
+
+  const modal = document.getElementById('showreel-modal');
+  const container = document.getElementById('showreel-video-container');
+  if (!modal || !container) return;
+
+  const poster = resolveMediaUrl(PROFILE_DATA?.hero?.portraitImage || '');
+  mountVideoPlayer(container, parsed, poster, true);
+
+  modal.classList.remove('hidden');
+  void modal.offsetWidth;
+  modal.classList.add('is-open');
+  document.body.classList.add('modal-locked');
+
+  document.getElementById('showreel-close-btn')?.focus({ preventScroll: true });
+};
+
+window.closeShowreelModal = function closeShowreelModal() {
+  const modal = document.getElementById('showreel-modal');
+  const container = document.getElementById('showreel-video-container');
+  if (!modal || !modal.classList.contains('is-open')) return;
+
+  unmountVideoPlayer(container);
+
+  modal.classList.remove('is-open');
+  document.body.classList.remove('modal-locked');
+
+  setTimeout(() => {
+    if (!modal.classList.contains('is-open')) {
+      modal.classList.add('hidden');
+    }
+  }, 320);
+};
+
+function initShowreelModalEvents() {
+  const modal = document.getElementById('showreel-modal');
+  if (!modal) return;
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      window.closeShowreelModal();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (modal.classList.contains('is-open') && e.key === 'Escape') {
+      window.closeShowreelModal();
+    }
+  });
+}
+
+/**
+ * Dựng trình phát Video tối ưu tải mượt (HTML5 <video> Byte-Range cho R2 & YouTube iframe)
+ */
+function mountVideoPlayer(container, parsed, posterUrl = '', autoplay = true) {
+  if (!container || !parsed || parsed.type === 'none') return;
+  unmountVideoPlayer(container);
+
+  if (parsed.type === 'youtube') {
+    const iframe = document.createElement('iframe');
+    iframe.src = autoplay ? parsed.autoplayEmbedUrl : parsed.embedUrl;
+    iframe.title = 'Video Player';
+    iframe.className = 'w-full h-full border-0';
+    iframe.allow =
+      'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframe.allowFullscreen = true;
+    container.appendChild(iframe);
+    return;
+  }
+
+  // HTML5 <video> trực tiếp từ Cloudflare R2 (https://media.hoayendirector.com/...)
+  const video = document.createElement('video');
+  video.src = parsed.src;
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = autoplay ? 'auto' : 'metadata';
+  if (posterUrl) video.poster = posterUrl;
+  video.className = 'w-full h-full object-contain bg-black';
+  container.appendChild(video);
+
+  if (autoplay) {
+    video.play().catch(() => {});
+  }
+}
+
+function unmountVideoPlayer(container) {
+  if (!container) return;
+  container.querySelectorAll('video').forEach((v) => {
+    try {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    } catch (_) {}
+  });
+  container.innerHTML = '';
+}
+
 function renderPillarColumn(col, iconClass, boxesHeading, itemsHeading) {
   const boxes = col.courses || col.domains || [];
   const items = col.methods || col.capabilities || [];
@@ -389,7 +718,7 @@ function renderPillarColumn(col, iconClass, boxesHeading, itemsHeading) {
 }
 
 // ============================================================================
-// 2. PORTFOLIO FILTER TABS & GRID RENDERER
+// 2. PORTFOLIO FILTER TABS & GRID RENDERER (WITH DIRECT VIDEO PLAY BUTTON)
 // ============================================================================
 function initFilterTabs() {
   const filterContainer = document.getElementById('portfolio-filters');
@@ -465,17 +794,21 @@ function renderPortfolioGrid(category, animate = true) {
     .map((item, idx) => {
       const animDelay = animate ? `style="animation-delay: ${Math.min(idx * 55, 330)}ms"` : '';
       const animClass = animate ? 'card-animate-in' : '';
-      const imgSrc = resolveMediaUrl(item.image);
+      const videoInfo = parseVideo(item.videoUrl);
+      const hasVideo = videoInfo.type !== 'none';
+      const imgSrc =
+        resolveMediaUrl(item.image) ||
+        (videoInfo.type === 'youtube' ? videoInfo.thumbnailUrl : '');
 
       return `
       <article
         class="portfolio-card ${animClass} group rounded-2xl overflow-hidden flex flex-col cursor-pointer focus-within:ring-2 focus-within:ring-[#C5A059]"
         ${animDelay}
-        onclick="openProjectModal(${Number(item.id)})"
+        onclick="openProjectModal(${Number(item.id)}, false)"
         tabindex="0"
         role="button"
         aria-label="Xem chi tiết tác phẩm ${escapeHtml(item.title)}"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectModal(${Number(item.id)});}"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectModal(${Number(item.id)}, false);}"
       >
         <div class="relative aspect-[16/10] bg-[#0B0D10] overflow-hidden">
           <img
@@ -488,17 +821,39 @@ function renderPortfolioGrid(category, animate = true) {
           <div class="absolute inset-0 bg-gradient-to-t from-[#14171D] via-[#0B0D10]/35 to-transparent"></div>
 
           <div class="absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
-            <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-medium tracking-wide bg-[#0B0D10]/85 text-[#E4C88E] border border-[#C5A059]/35 backdrop-blur-md">
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-medium tracking-wide bg-[#0B0D10]/85 text-[#E4C88E] border border-[#C5A059]/35 backdrop-blur-md truncate">
               ${escapeHtml(item.categoryName)}
             </span>
-            <span class="font-editorial italic text-xs px-2.5 py-1 rounded-md bg-[#0B0D10]/80 text-[#C5A059] border border-white/10 backdrop-blur-md">
-              #${escapeHtml(item.code || String(idx + 1).padStart(2, '0'))}
-            </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${
+                hasVideo
+                  ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-[#C5A059] text-[#0B0D10] shadow-md">
+                       <i class="fa-solid fa-video text-[9px]" aria-hidden="true"></i>
+                       <span>Video</span>
+                     </span>`
+                  : ''
+              }
+              <span class="font-editorial italic text-xs px-2.5 py-1 rounded-md bg-[#0B0D10]/80 text-[#C5A059] border border-white/10 backdrop-blur-md">
+                #${escapeHtml(item.code || String(idx + 1).padStart(2, '0'))}
+              </span>
+            </div>
           </div>
 
-          <div class="absolute bottom-3.5 right-3.5 w-9 h-9 rounded-full bg-[#0B0D10]/85 border border-[#C5A059]/50 text-[#C5A059] flex items-center justify-center transform translate-y-1 opacity-85 group-hover:translate-y-0 group-hover:opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#0B0D10] transition-all duration-300">
-            <i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i>
-          </div>
+          ${
+            hasVideo
+              ? `<button
+                   type="button"
+                   onclick="event.stopPropagation(); openProjectModal(${Number(item.id)}, true);"
+                   aria-label="Phát video tác phẩm ${escapeHtml(item.title)}"
+                   title="Phát video tác phẩm"
+                   class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-13 h-13 p-3.5 rounded-full bg-[#0B0D10]/85 hover:bg-[#C5A059] text-[#C5A059] hover:text-[#0B0D10] border-2 border-[#C5A059] shadow-[0_0_28px_rgba(197,160,89,0.45)] backdrop-blur-md flex items-center justify-center transition-all duration-300 hover:scale-110 cursor-pointer z-10"
+                 >
+                   <i class="fa-solid fa-play text-sm pl-0.5" aria-hidden="true"></i>
+                 </button>`
+              : `<div class="absolute bottom-3.5 right-3.5 w-9 h-9 rounded-full bg-[#0B0D10]/85 border border-[#C5A059]/50 text-[#C5A059] flex items-center justify-center transform translate-y-1 opacity-85 group-hover:translate-y-0 group-hover:opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#0B0D10] transition-all duration-300">
+                   <i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i>
+                 </div>`
+          }
         </div>
 
         <div class="p-6 flex-1 flex flex-col justify-between">
@@ -520,7 +875,7 @@ function renderPortfolioGrid(category, animate = true) {
           <div class="pt-4 mt-5 border-t border-white/[0.07] flex items-center justify-between gap-3 text-xs">
             <span class="text-[#7C8496] truncate">${escapeHtml(item.organization)}</span>
             <span class="inline-flex items-center gap-1.5 font-semibold text-[#C5A059] group-hover:translate-x-0.5 transition-transform shrink-0">
-              <span>Chi tiết</span>
+              <span>${hasVideo ? 'Xem Video & Hồ sơ' : 'Chi tiết'}</span>
               <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i>
             </span>
           </div>
@@ -532,9 +887,9 @@ function renderPortfolioGrid(category, animate = true) {
 }
 
 // ============================================================================
-// 3. PROJECT DETAIL MODAL
+// 3. PROJECT DETAIL MODAL (WITH CLOUDFLARE R2 HTML5 VIDEO & YOUTUBE PLAYER)
 // ============================================================================
-window.openProjectModal = function openProjectModal(projectId) {
+window.openProjectModal = function openProjectModal(projectId, autoPlayVideo = false) {
   const project = PORTFOLIO_DATA.find((p) => Number(p.id) === Number(projectId));
   if (!project) return;
 
@@ -543,7 +898,7 @@ window.openProjectModal = function openProjectModal(projectId) {
   const modal = document.getElementById('project-modal');
   if (!modal) return;
 
-  populateModalContent(project);
+  populateModalContent(project, autoPlayVideo);
 
   modal.classList.remove('hidden');
   void modal.offsetWidth;
@@ -554,8 +909,43 @@ window.openProjectModal = function openProjectModal(projectId) {
   if (closeBtn) closeBtn.focus({ preventScroll: true });
 };
 
-function populateModalContent(project) {
+function stopProjectModalVideo() {
+  const videoContainer = document.getElementById('modal-video-container');
+  if (videoContainer) {
+    unmountVideoPlayer(videoContainer);
+    videoContainer.classList.add('hidden');
+  }
+}
+
+window.playActiveModalVideo = function playActiveModalVideo() {
+  const project = PORTFOLIO_DATA.find((p) => Number(p.id) === Number(currentModalProjectId));
+  if (!project) return;
+
+  const videoInfo = parseVideo(project.videoUrl);
+  if (videoInfo.type === 'none') return;
+
+  const videoContainer = document.getElementById('modal-video-container');
+  const playBtn = document.getElementById('modal-video-play-btn');
+  const noteWrap = document.getElementById('modal-image-note-wrap');
+  if (!videoContainer) return;
+
+  const poster =
+    resolveMediaUrl(project.image) ||
+    (videoInfo.type === 'youtube' ? videoInfo.thumbnailUrl : '');
+
+  playBtn?.classList.add('hidden');
+  noteWrap?.classList.add('hidden');
+  videoContainer.classList.remove('hidden');
+  mountVideoPlayer(videoContainer, videoInfo, poster, true);
+};
+
+function populateModalContent(project, autoPlayVideo = false) {
+  stopProjectModalVideo();
+
   const imgEl = document.getElementById('modal-image');
+  const playBtn = document.getElementById('modal-video-play-btn');
+  const playLabel = document.getElementById('modal-video-play-label');
+  const noteWrap = document.getElementById('modal-image-note-wrap');
   const codeEl = document.getElementById('modal-code');
   const catEl = document.getElementById('modal-category');
   const titleEl = document.getElementById('modal-title');
@@ -566,10 +956,26 @@ function populateModalContent(project) {
   const highlightsEl = document.getElementById('modal-highlights');
   const noteEl = document.getElementById('modal-image-note');
 
+  const videoInfo = parseVideo(project.videoUrl);
+  const hasVideo = videoInfo.type !== 'none';
+  const resolvedPoster =
+    resolveMediaUrl(project.image) ||
+    (videoInfo.type === 'youtube' ? videoInfo.thumbnailUrl : '');
+
   if (imgEl) {
-    imgEl.src = resolveMediaUrl(project.image);
+    imgEl.src = resolvedPoster;
     imgEl.alt = `${project.title} - ${project.role}`;
   }
+
+  if (playBtn) {
+    playBtn.classList.toggle('hidden', !hasVideo);
+    if (playLabel) {
+      playLabel.textContent =
+        videoInfo.type === 'youtube' ? 'Phát Video (YouTube)' : 'Phát Video Tác Phẩm';
+    }
+  }
+
+  if (noteWrap) noteWrap.classList.remove('hidden');
   if (codeEl) codeEl.textContent = `TÁC PHẨM #${project.code || '01'} / ${PORTFOLIO_DATA.length}`;
   if (catEl) catEl.textContent = project.categoryName || '';
   if (titleEl) titleEl.textContent = project.title || '';
@@ -594,11 +1000,17 @@ function populateModalContent(project) {
       )
       .join('');
   }
+
+  if (hasVideo && autoPlayVideo) {
+    window.playActiveModalVideo();
+  }
 }
 
 window.closeProjectModal = function closeProjectModal() {
   const modal = document.getElementById('project-modal');
   if (!modal || !modal.classList.contains('is-open')) return;
+
+  stopProjectModalVideo();
 
   modal.classList.remove('is-open');
   document.body.classList.remove('modal-locked');
@@ -620,7 +1032,7 @@ window.navigateModalProject = function navigateModalProject(direction) {
 
   const nextProject = list[nextIndex];
   currentModalProjectId = nextProject.id;
-  populateModalContent(nextProject);
+  populateModalContent(nextProject, false);
 
   const scrollBody = document.getElementById('modal-scroll-body');
   if (scrollBody) scrollBody.scrollTop = 0;
@@ -682,11 +1094,11 @@ function initModalEvents() {
 }
 
 // ============================================================================
-// 4. GÓC CHIA SẺ & BÀI VIẾT CHUYÊN MÔN (POSTS FROM content/posts/)
+// 4. GÓC CHIA SẺ & BÀI VIẾT CHUYÊN MÔN (POSTS FROM SUPABASE)
 // ============================================================================
 function formatVietnameseDate(isoDate) {
   if (!isoDate) return '';
-  const parts = String(isoDate).split('-');
+  const parts = String(isoDate).slice(0, 10).split('-');
   if (parts.length === 3) {
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
@@ -710,6 +1122,7 @@ function renderPostsGrid(posts) {
     .map((post) => {
       const cover = resolveMediaUrl(post.coverImage);
       const safeSlug = escapeHtml(post.slug);
+      const hasVideo = parseVideo(post.videoUrl).type !== 'none';
       return `
       <article
         class="portfolio-card group rounded-2xl overflow-hidden flex flex-col cursor-pointer focus-within:ring-2 focus-within:ring-[#C5A059]"
@@ -733,9 +1146,18 @@ function renderPostsGrid(posts) {
             <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-medium tracking-wide bg-[#0B0D10]/85 text-[#E4C88E] border border-[#C5A059]/35 backdrop-blur-md">
               ${escapeHtml(post.category || 'Góc Chia Sẻ')}
             </span>
-            <span class="text-[11px] px-2.5 py-1 rounded-md bg-[#0B0D10]/80 text-[#C8CDD8] border border-white/10 backdrop-blur-md">
-              ${escapeHtml(formatVietnameseDate(post.date))}
-            </span>
+            <div class="flex items-center gap-1.5">
+              ${
+                hasVideo
+                  ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-1 rounded-md bg-[#C5A059] text-[#0B0D10]">
+                       <i class="fa-solid fa-play text-[9px]"></i> Video
+                     </span>`
+                  : ''
+              }
+              <span class="text-[11px] px-2.5 py-1 rounded-md bg-[#0B0D10]/80 text-[#C8CDD8] border border-white/10 backdrop-blur-md">
+                ${escapeHtml(formatVietnameseDate(post.date))}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -779,14 +1201,27 @@ window.openPostModal = async function openPostModal(slug) {
   setText('post-modal-title', post.title || '');
   setText('post-modal-excerpt', post.excerpt || '');
 
+  const videoWrap = document.getElementById('post-modal-video-wrap');
   const coverWrap = document.getElementById('post-modal-cover-wrap');
   const coverImg = document.getElementById('post-modal-cover');
-  if (coverImg && post.coverImage) {
-    coverImg.src = resolveMediaUrl(post.coverImage);
-    coverImg.alt = post.title || '';
-    if (coverWrap) coverWrap.classList.remove('hidden');
-  } else if (coverWrap) {
-    coverWrap.classList.add('hidden');
+  const resolvedCover = resolveMediaUrl(post.coverImage);
+  const parsedPostVideo = parseVideo(post.videoUrl);
+
+  unmountVideoPlayer(videoWrap);
+
+  if (videoWrap && parsedPostVideo.type !== 'none') {
+    videoWrap.classList.remove('hidden');
+    mountVideoPlayer(videoWrap, parsedPostVideo, resolvedCover, false);
+    if (coverWrap) coverWrap.classList.add('hidden');
+  } else {
+    if (videoWrap) videoWrap.classList.add('hidden');
+    if (coverImg && resolvedCover) {
+      coverImg.src = resolvedCover;
+      coverImg.alt = post.title || '';
+      if (coverWrap) coverWrap.classList.remove('hidden');
+    } else if (coverWrap) {
+      coverWrap.classList.add('hidden');
+    }
   }
 
   const contentEl = document.getElementById('post-modal-content');
@@ -807,6 +1242,14 @@ window.openPostModal = async function openPostModal(slug) {
 window.closePostModal = function closePostModal() {
   const modal = document.getElementById('post-modal');
   if (!modal || !modal.classList.contains('is-open')) return;
+
+  unmountVideoPlayer(document.getElementById('post-modal-video-wrap'));
+  // Tạm dừng các video nhúng trong nội dung bài viết
+  document.querySelectorAll('#post-modal-content video').forEach((v) => {
+    try {
+      v.pause();
+    } catch (_) {}
+  });
 
   modal.classList.remove('is-open');
   document.body.classList.remove('modal-locked');
@@ -842,10 +1285,17 @@ function stripFrontmatter(md) {
 
 function renderInlineMarkdown(text) {
   let html = escapeHtml(text);
-  // Images ![alt](src)
+  // Media syntax ![alt](src) — supports Images, R2 .mp4/.webm/.mov Videos, and YouTube links
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
-    const cleanSrc = escapeHtml(resolveMediaUrl(src));
-    return `<img src="${cleanSrc}" alt="${alt}" loading="lazy" />`;
+    const rawResolved = resolveMediaUrl(src);
+    const vInfo = parseVideo(rawResolved);
+    if (vInfo.type === 'youtube') {
+      return `<div class="video-embed-frame"><iframe src="${escapeHtml(vInfo.embedUrl)}" title="${alt}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
+    }
+    if (/\.(mp4|webm|mov)(\?|$)/i.test(rawResolved)) {
+      return `<video src="${escapeHtml(rawResolved)}" controls playsinline preload="metadata"></video>`;
+    }
+    return `<img src="${escapeHtml(rawResolved)}" alt="${alt}" loading="lazy" />`;
   });
   // Links [label](href)
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+|mailto:[^)]+|\/[^)]+)\)/g, (_, label, href) => {

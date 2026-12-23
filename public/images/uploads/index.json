@@ -1,5 +1,121 @@
 {
   "directory": "public/images/uploads",
-  "updatedAt": "2026-12-10T18:09:00+07:00",
-  "files": []
+  "updatedAt": "2026-12-23T14:17:08.525Z",
+  "files": [
+    {
+      "name": "anh-chan-dung6.jpg",
+      "publicUrl": "/public/images/uploads/anh-chan-dung6.jpg",
+      "size": 269576
+    },
+    {
+      "name": "chan-dung-1.jpg",
+      "publicUrl": "/public/images/uploads/chan-dung-1.jpg",
+      "size": 174688
+    },
+    {
+      "name": "chan-dung-3.jpg",
+      "publicUrl": "/public/images/uploads/chan-dung-3.jpg",
+      "size": 160878
+    },
+    {
+      "name": "chan-dung-4.jpg",
+      "publicUrl": "/public/images/uploads/chan-dung-4.jpg",
+      "size": 182118
+    },
+    {
+      "name": "chuong-trinh-vi-nan-nhan-covid-2.jpg",
+      "publicUrl": "/public/images/uploads/chuong-trinh-vi-nan-nhan-covid-2.jpg",
+      "size": 79477
+    },
+    {
+      "name": "dao-dien-chuong-trinh-sol-vang.jpg",
+      "publicUrl": "/public/images/uploads/dao-dien-chuong-trinh-sol-vang.jpg",
+      "size": 355874
+    },
+    {
+      "name": "dao-dien-chuong-trinh-truyen-hinh.jpg",
+      "publicUrl": "/public/images/uploads/dao-dien-chuong-trinh-truyen-hinh.jpg",
+      "size": 546205
+    },
+    {
+      "name": "dao-dien-mv-4.jpg",
+      "publicUrl": "/public/images/uploads/dao-dien-mv-4.jpg",
+      "size": 595954
+    },
+    {
+      "name": "dao-dien-mv.jpg",
+      "publicUrl": "/public/images/uploads/dao-dien-mv.jpg",
+      "size": 369608
+    },
+    {
+      "name": "dao-dien-san-khau-nghia-tinh-phuong-nam-2jpg.jpg",
+      "publicUrl": "/public/images/uploads/dao-dien-san-khau-nghia-tinh-phuong-nam-2jpg.jpg",
+      "size": 411812
+    },
+    {
+      "name": "dao-dien-san-khau-nghia-tinh-phuong-nam-5.jpg",
+      "publicUrl": "/public/images/uploads/dao-dien-san-khau-nghia-tinh-phuong-nam-5.jpg",
+      "size": 165625
+    },
+    {
+      "name": "dau-chan-phia-truoc-2.jpg",
+      "publicUrl": "/public/images/uploads/dau-chan-phia-truoc-2.jpg",
+      "size": 375218
+    },
+    {
+      "name": "di-bo-vi-nan-nhan-chat-doc-da-cam-3.jpg",
+      "publicUrl": "/public/images/uploads/di-bo-vi-nan-nhan-chat-doc-da-cam-3.jpg",
+      "size": 509122
+    },
+    {
+      "name": "hinh-bong-chuyen.jpg",
+      "publicUrl": "/public/images/uploads/hinh-bong-chuyen.jpg",
+      "size": 546352
+    },
+    {
+      "name": "img-4432.jpg",
+      "publicUrl": "/public/images/uploads/img-4432.jpg",
+      "size": 371943
+    },
+    {
+      "name": "nghia-tinh-pn.jpg",
+      "publicUrl": "/public/images/uploads/nghia-tinh-pn.jpg",
+      "size": 210579
+    },
+    {
+      "name": "su-kien-dau-chan-phia-truoc.jpg",
+      "publicUrl": "/public/images/uploads/su-kien-dau-chan-phia-truoc.jpg",
+      "size": 450422
+    },
+    {
+      "name": "tong-dao-dien-duyen-dang-ao-dai-chau-au-1.jpg",
+      "publicUrl": "/public/images/uploads/tong-dao-dien-duyen-dang-ao-dai-chau-au-1.jpg",
+      "size": 86814
+    },
+    {
+      "name": "tong-dao-dien-le-hoi-tom-hum-3.jpg",
+      "publicUrl": "/public/images/uploads/tong-dao-dien-le-hoi-tom-hum-3.jpg",
+      "size": 760196
+    },
+    {
+      "name": "tong-dao-dien-le-hoi-tom-hum-4.jpg",
+      "publicUrl": "/public/images/uploads/tong-dao-dien-le-hoi-tom-hum-4.jpg",
+      "size": 381002
+    },
+    {
+      "name": "truong-dai-hoc-hutech-3.jpg",
+      "publicUrl": "/public/images/uploads/truong-dai-hoc-hutech-3.jpg",
+      "size": 456659
+    },
+    {
+      "name": "vinh-quang-cong-an-nhan-dan-viet-nam.jpg",
+      "publicUrl": "/public/images/uploads/vinh-quang-cong-an-nhan-dan-viet-nam.jpg",
+      "size": 84525
+    },
+    {
+      "name": "xuan-que-huong.jpg",
+      "publicUrl": "/public/images/uploads/xuan-que-huong.jpg",
+      "size": 30413
+    }
+  ]
 }

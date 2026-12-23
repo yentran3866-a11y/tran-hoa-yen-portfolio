@@ -1,0 +1,17 @@
+{
+  "name": "tran-hoa-yen-portfolio",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Portfolio chính thức ThS. Đạo diễn Trần Hoà Yên — Supabase Database & Auth + Cloudflare R2 Media Architecture",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "import:supabase": "node scripts/import-to-supabase.mjs",
+    "verify": "node scripts/verify-build.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/s3-request-presigner": "^3.1196.0",
+    "@supabase/supabase-js": "^2.121.0"
+  }
+}

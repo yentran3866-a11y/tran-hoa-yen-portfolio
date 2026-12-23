@@ -1,305 +1,205 @@
 /**
  * ============================================================================
- * GIT-BACKED STATIC CMS ADMIN PANEL — PORTFOLIO THS. ĐẠO DIỄN TRẦN HOÀ YÊN
+ * SUPABASE + CLOUDFLARE R2 ADMIN STUDIO — PORTFOLIO THS. ĐẠO DIỄN TRẦN HOÀ YÊN
  * Path: /admin/admin.js
- * Kết nối trực tiếp GitHub REST API bằng Fine-grained Personal Access Token
- * Tài khoản mặc định hỗ trợ: yentran3866-a11y (Token lưu riêng tại localStorage)
+ * Kiến trúc:
+ *   - Xác thực: Supabase Auth (Email & Mật khẩu — @supabase/supabase-js v2.121.0+)
+ *   - Cơ sở dữ liệu: Supabase PostgreSQL + Row Level Security (RLS)
+ *   - Lưu trữ Video (.mp4) & Ảnh: Cloudflare R2 (hoayen-media -> https://media.hoayendirector.com/...)
+ *     qua Presigned PUT URL trực tiếp từ trình duyệt kèm thanh tiến trình %
  * ============================================================================
  */
 
-const STORAGE_KEY_LOCAL = 'thy_cms_github_auth_v2';
-const STORAGE_DEPLOY_HOOK = 'thy_cms_vercel_hook_v1';
-const DEFAULT_GITHUB_OWNER = 'yentran3866-a11y';
-const DEFAULT_GITHUB_REPO = 'yentran3866-a11y/tran-hoa-yen-portfolio';
 const EMPTY_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-const SITE_CORE_FILES = [
-  'index.html',
-  'robots.txt',
-  'vercel.json',
-  'assets/favicon.svg',
-  'css/style.css',
-  'js/main.js',
-  'admin/index.html',
-  'admin/admin.css',
-  'admin/admin.js'
+const DEFAULT_CATEGORIES = [
+  { id: 'all', label: 'Tất cả tác phẩm', full_title: 'Toàn bộ Dự án Tiêu biểu', sort_order: 0 },
+  {
+    id: 'cau-truyen-hinh',
+    label: 'Cầu truyền hình & Chính luận',
+    full_title: 'Cầu truyền hình & Chính luận quy mô lớn',
+    sort_order: 1
+  },
+  {
+    id: 'truyen-hinh-cong-dong',
+    label: 'Truyền hình & Cộng đồng (VTV9)',
+    full_title: 'Chương trình Truyền hình & Cộng đồng (VTV9)',
+    sort_order: 2
+  },
+  {
+    id: 'le-hoi-the-thao',
+    label: 'Lễ hội, Thể thao & Hoa hậu',
+    full_title: 'Lễ hội, Thể thao & Hoa hậu',
+    sort_order: 3
+  },
+  {
+    id: 'am-nhac-nghe-thuat',
+    label: 'Âm nhạc & Nghệ thuật',
+    full_title: 'Âm nhạc & Nghệ thuật',
+    sort_order: 4
+  },
+  {
+    id: 'mv-phim-doanh-nghiep',
+    label: 'MV & Phim Doanh nghiệp',
+    full_title: 'Music Video & Phim Doanh nghiệp',
+    sort_order: 5
+  }
 ];
 
 const TAB_TITLES = {
-  projects: 'Dự án & Tác phẩm',
-  posts: 'Bài viết & Chia sẻ',
-  media: 'Thư viện Ảnh (public/images/uploads/)',
-  profile: 'Thông tin Cá nhân (content/profile.json)',
-  settings: 'Trạng thái Kết nối GitHub'
+  projects: 'Dự án & Video Tác phẩm',
+  posts: 'Bài viết & Góc chia sẻ',
+  media: 'Kho Media Cloudflare R2 (hoayen-media)',
+  profile: 'Hồ sơ Cá nhân & Video Showreel',
+  settings: 'Hệ thống, Tài khoản & Import Dữ liệu'
 };
 
 const state = {
-  auth: null, // { token, owner, repo, branch, user }
-  needsBootstrap: false,
+  supabase: null,
+  config: null,
+  user: null,
   activeTab: 'projects',
+  mediaFilter: 'all', // 'all' | 'video' | 'image'
 
-  // 3 Core JSON Data Documents in content/
-  projectsDoc: null, // content/projects.json
-  postsDoc: null,    // content/posts.json
-  profileDoc: null,  // content/profile.json
+  categories: [],
+  projects: [],
+  posts: [],
+  mediaAssets: [],
+  profileRow: null,
 
-  // Uploaded images in public/images/uploads/
-  mediaFiles: [],
-
-  // Unsaved JSON change flags
-  dirty: {
-    projects: false,
-    posts: false,
-    profile: false
-  },
-
+  editingPostId: null,
   editingPostOriginalSlug: null,
   mediaPickerCallback: null,
+  mediaPickerType: 'all',
   quickUploadCallback: null,
-  dragSourceProjectIdx: null
+  dragSourceProjectIdx: null,
+  isBootstrappedSession: false
 };
 
 // ============================================================================
 // INITIALIZATION
 // ============================================================================
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   bindLoginEvents();
   bindNavigationEvents();
   bindProjectsEvents();
   bindPostsEvents();
   bindMediaEvents();
   bindProfileEvents();
-  bindPublishEvents();
   bindSettingsEvents();
 
-  window.addEventListener('beforeunload', (e) => {
-    if (countPendingChanges() > 0) {
-      e.preventDefault();
-      e.returnValue = '';
-    }
-  });
-
-  tryRestoreSession();
+  await initSupabaseAuth();
 });
 
-// ============================================================================
-// GITHUB REST API CLIENT & UTF-8 BASE64 ENCODING
-// ============================================================================
-function utf8ToBase64(str) {
-  const bytes = new TextEncoder().encode(str);
-  return bytesToBase64(bytes);
-}
+async function initSupabaseAuth() {
+  state.config = await window.PortfolioSupabase?.resolvePortfolioConfig();
+  state.supabase = await window.PortfolioSupabase?.getSupabaseClient();
 
-function bytesToBase64(bytes) {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-function base64ToUtf8(b64) {
-  const clean = String(b64).replace(/\s+/g, '');
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new TextDecoder('utf-8').decode(bytes);
-}
-
-async function ghFetch(endpoint, options = {}, tokenOverride = null) {
-  const token = tokenOverride || state.auth?.token;
-  const url = endpoint.startsWith('https://')
-    ? endpoint
-    : `https://api.github.com${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
-
-  const headers = {
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    ...(options.headers || {})
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  if (options.body && typeof options.body === 'object' && !(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
-    options.body = JSON.stringify(options.body);
+  if (!state.supabase) {
+    showLoginAlert(
+      'Chưa cấu hình biến môi trường SUPABASE_URL và SUPABASE_PUBLISHABLE_KEY (sb_publishable_...) trên Vercel. Hãy nhập Environment Variables trên Vercel và Redeploy để kích hoạt đăng nhập.',
+      'error'
+    );
+    return;
   }
 
-  const res = await fetch(url, {
-    ...options,
-    headers,
-    cache: 'no-store'
-  });
-
-  if (res.status === 204) return null;
-
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch (_) {
-    data = { message: text };
+  // Kiểm tra phiên đăng nhập hiện tại
+  const { data, error } = await state.supabase.auth.getSession();
+  if (!error && data?.session?.user) {
+    await enterDashboard(data.session.user);
   }
 
-  if (!res.ok) {
-    const err = new Error(data?.message || `GitHub API lỗi HTTP ${res.status}`);
-    err.status = res.status;
-    err.data = data;
-    throw err;
-  }
-  return data;
-}
-
-async function ghGetFile(repoPath) {
-  const { owner, repo, branch } = state.auth;
-  const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
-  return ghFetch(
-    `/repos/${owner}/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`
-  );
-}
-
-async function ghGetFileText(repoPath) {
-  const data = await ghGetFile(repoPath);
-  if (!data || data.type !== 'file') throw new Error(`Không tìm thấy tệp ${repoPath}`);
-  return base64ToUtf8(data.content);
-}
-
-/**
- * Put (create or update) a single file via GitHub Contents API.
- * Works natively with Fine-grained PAT (Contents: Read and write), even on empty 0-commit repos.
- */
-async function ghPutFileBase64(repoPath, base64Content, commitMessage) {
-  const { owner, repo, branch } = state.auth;
-  const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
-
-  let existingSha = null;
-  try {
-    const existing = await ghGetFile(repoPath);
-    if (existing?.sha) existingSha = existing.sha;
-  } catch (err) {
-    if (err.status !== 404 && err.status !== 409) {
-      throw err;
+  // Lắng nghe thay đổi trạng thái đăng nhập Supabase Auth
+  state.supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_OUT' || !session?.user) {
+      state.user = null;
+      state.isBootstrappedSession = false;
+      document.getElementById('dashboard-screen')?.classList.add('hidden');
+      document.getElementById('login-screen')?.classList.remove('hidden');
+    } else if (event === 'SIGNED_IN' && session?.user && !state.isBootstrappedSession) {
+      await enterDashboard(session.user);
     }
-  }
-
-  const body = {
-    message: commitMessage,
-    content: base64Content,
-    branch
-  };
-  if (existingSha) body.sha = existingSha;
-
-  return ghFetch(`/repos/${owner}/${repo}/contents/${encodedPath}`, {
-    method: 'PUT',
-    body
   });
 }
 
 // ============================================================================
-// 1. ĐĂNG NHẬP BẰNG FINE-GRAINED PERSONAL ACCESS TOKEN (localStorage)
+// 1. SUPABASE AUTH (EMAIL & PASSWORD)
 // ============================================================================
 function bindLoginEvents() {
-  const toggleBtn = document.getElementById('toggle-token-btn');
-  const tokenInput = document.getElementById('login-token');
-  const verifyBtn = document.getElementById('verify-token-btn');
+  const togglePwdBtn = document.getElementById('toggle-password-btn');
+  const pwdInput = document.getElementById('login-password');
+  const forgotBtn = document.getElementById('forgot-password-btn');
   const loginForm = document.getElementById('login-form');
 
-  toggleBtn?.addEventListener('click', () => {
-    const isPwd = tokenInput.type === 'password';
-    tokenInput.type = isPwd ? 'text' : 'password';
-    toggleBtn.innerHTML = `<i class="fa-regular ${isPwd ? 'fa-eye-slash' : 'fa-eye'} text-xs"></i>`;
+  togglePwdBtn?.addEventListener('click', () => {
+    const isPwd = pwdInput.type === 'password';
+    pwdInput.type = isPwd ? 'text' : 'password';
+    togglePwdBtn.innerHTML = `<i class="fa-regular ${isPwd ? 'fa-eye-slash' : 'fa-eye'} text-xs"></i>`;
   });
 
-  verifyBtn?.addEventListener('click', async () => {
-    const token = tokenInput.value.trim();
-    if (!token) {
-      showLoginAlert('Vui lòng dán mã GitHub Fine-grained Token vào ô bên trên trước.', 'error');
+  forgotBtn?.addEventListener('click', async () => {
+    if (!state.supabase) {
+      showLoginAlert('Chưa kết nối Supabase Auth.', 'error');
       return;
     }
-    verifyBtn.disabled = true;
-    verifyBtn.textContent = 'Đang kiểm tra...';
+    const email = document.getElementById('login-email')?.value.trim() || '';
+    if (!email) {
+      showLoginAlert('Vui lòng nhập địa chỉ Email Quản trị trước khi bấm "Quên mật khẩu?".', 'error');
+      return;
+    }
     try {
-      const user = await ghFetch('/user', {}, token);
-      let repos = [];
-      try {
-        repos = await ghFetch('/user/repos?per_page=100&sort=updated', {}, token);
-      } catch (_) {
-        repos = [];
-      }
-
-      const datalist = document.getElementById('github-repos-datalist');
-      if (datalist && Array.isArray(repos)) {
-        datalist.innerHTML = repos
-          .map((r) => `<option value="${escapeHtml(r.full_name)}"></option>`)
-          .join('');
-      }
-
-      const repoInput = document.getElementById('login-repo');
-      const branchInput = document.getElementById('login-branch');
-      if (Array.isArray(repos) && repos.length > 0) {
-        const preferred =
-          repos.find((r) => /tran-hoa-yen-portfolio|portfolio/i.test(r.name)) || repos[0];
-        if (preferred && repoInput) {
-          repoInput.value = preferred.full_name;
-          if (branchInput && preferred.default_branch) {
-            branchInput.value = preferred.default_branch;
-          }
-        }
-      } else if (repoInput && !repoInput.value.trim()) {
-        repoInput.value = `${user.login || DEFAULT_GITHUB_OWNER}/tran-hoa-yen-portfolio`;
-      }
-
+      const { error } = await state.supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/admin`
+      });
+      if (error) throw error;
       showLoginAlert(
-        `Token hợp lệ! Xác thực tài khoản @${user.login}${
-          repos.length ? ` (đã tự động chọn repo "${repoInput.value}")` : ''
-        }. Bấm "Đăng Nhập Quản Trị" để tiếp tục.`,
+        `Đã gửi email khôi phục mật khẩu tới ${email}. Vui lòng kiểm tra hộp thư đến.`,
         'success'
       );
     } catch (err) {
-      showLoginAlert(
-        `Token không hợp lệ hoặc đã hết hạn (${err.message}). Vui lòng kiểm tra lại Fine-grained Token.`,
-        'error'
-      );
-    } finally {
-      verifyBtn.disabled = false;
-      verifyBtn.textContent = 'Tự nhận diện Repo';
+      showLoginAlert(`Không thể gửi email khôi phục: ${err.message}`, 'error');
     }
   });
 
   loginForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const token = tokenInput.value.trim();
-    const repoFull = document
-      .getElementById('login-repo')
-      .value.trim()
-      .replace(/^https?:\/\/github\.com\//i, '')
-      .replace(/\.git$/i, '')
-      .replace(/^\/+|\/+$/g, '');
-    const branch = document.getElementById('login-branch').value.trim() || 'main';
-
-    const parts = repoFull.split('/');
-    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    if (!state.supabase) {
       showLoginAlert(
-        `Định dạng Repository cần viết theo mẫu "${DEFAULT_GITHUB_REPO}".`,
+        'Chưa cấu hình biến môi trường SUPABASE_URL và SUPABASE_PUBLISHABLE_KEY trên Vercel.',
         'error'
       );
       return;
     }
 
+    const email = document.getElementById('login-email')?.value.trim() || '';
+    const password = pwdInput?.value || '';
+
+    if (!email || !password) {
+      showLoginAlert('Vui lòng nhập đầy đủ Email và Mật khẩu quản trị.', 'error');
+      return;
+    }
+
     const submitBtn = document.getElementById('login-submit-btn');
     submitBtn.disabled = true;
-    submitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Đang kết nối GitHub API...</span>`;
+    submitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Đang xác thực Supabase...</span>`;
 
     try {
-      await authenticateAndEnter({
-        token,
-        owner: parts[0],
-        repo: parts[1],
-        branch
+      const { data, error } = await state.supabase.auth.signInWithPassword({
+        email,
+        password
       });
+
+      if (error) {
+        const msg =
+          /invalid login credentials/i.test(error.message)
+            ? 'Email hoặc mật khẩu chưa chính xác. Vui lòng kiểm tra lại.'
+            : error.message;
+        throw new Error(msg);
+      }
+
+      if (data?.user) {
+        await enterDashboard(data.user);
+      }
     } catch (err) {
       showLoginAlert(err.message, 'error');
     } finally {
@@ -320,165 +220,167 @@ function showLoginAlert(msg, type = 'error') {
   box.classList.remove('hidden');
 }
 
-async function tryRestoreSession() {
-  const raw = localStorage.getItem(STORAGE_KEY_LOCAL);
-  if (!raw) return;
-  try {
-    const saved = JSON.parse(raw);
-    if (!saved?.token || !saved?.owner || !saved?.repo) return;
-    document.getElementById('login-token').value = saved.token;
-    document.getElementById('login-repo').value = `${saved.owner}/${saved.repo}`;
-    document.getElementById('login-branch').value = saved.branch || 'main';
-    await authenticateAndEnter(saved);
-  } catch (_) {
-    localStorage.removeItem(STORAGE_KEY_LOCAL);
-  }
-}
+async function enterDashboard(user) {
+  state.user = user;
+  state.isBootstrappedSession = true;
 
-async function authenticateAndEnter({ token, owner, repo, branch }) {
-  const user = await ghFetch('/user', {}, token);
-  let repoInfo = null;
-  try {
-    repoInfo = await ghFetch(`/repos/${owner}/${repo}`, {}, token);
-  } catch (err) {
-    if (err.status === 404) {
-      throw new Error(
-        `Không tìm thấy hoặc Token chưa được cấp quyền truy cập vào repository "${owner}/${repo}". Hãy kiểm tra tên repo hoặc quyền Repository access của Fine-grained Token.`
-      );
-    }
-    throw err;
-  }
+  setText('sb-user-email', user.email || 'Quản trị viên');
+  setText('settings-sb-email', user.email || user.id);
+  setText('settings-r2-bucket', state.config?.r2BucketName || 'hoayen-media');
+  setText('settings-r2-domain', state.config?.r2PublicUrl || 'https://media.hoayendirector.com');
 
-  const effectiveBranch = branch || repoInfo.default_branch || 'main';
-  state.auth = {
-    token,
-    owner,
-    repo,
-    branch: effectiveBranch,
-    user: {
-      login: user.login,
-      name: user.name || user.login,
-      avatar_url: user.avatar_url
-    }
-  };
-
-  // Persist strictly in browser localStorage (never hardcoded in source)
-  localStorage.setItem(
-    STORAGE_KEY_LOCAL,
-    JSON.stringify({ token, owner, repo, branch: effectiveBranch })
-  );
-
-  // Update header UI
-  const avatar = document.getElementById('gh-user-avatar');
-  if (avatar && user.avatar_url) avatar.src = user.avatar_url;
-  setText('gh-repo-label', `${owner}/${repo}`);
-  setText('gh-branch-label', `Nhánh: ${effectiveBranch} • @${user.login}`);
-  setText('settings-gh-user', `@${user.login}`);
-  setText('settings-gh-repo', `${owner}/${repo}`);
-  setText('settings-gh-branch', effectiveBranch);
-
-  const savedHook = localStorage.getItem(STORAGE_DEPLOY_HOOK) || '';
-  const hookInput = document.getElementById('settings-deploy-hook');
-  if (hookInput) hookInput.value = savedHook;
-
-  document.getElementById('login-screen').classList.add('hidden');
-  document.getElementById('dashboard-screen').classList.remove('hidden');
+  document.getElementById('login-alert')?.classList.add('hidden');
+  document.getElementById('login-screen')?.classList.add('hidden');
+  document.getElementById('dashboard-screen')?.classList.remove('hidden');
 
   await loadAllWorkspaceData();
 }
 
-function logoutAdmin() {
-  if (countPendingChanges() > 0) {
-    const ok = confirm('Bạn đang có thay đổi chưa xuất bản. Bạn vẫn muốn đăng xuất?');
-    if (!ok) return;
+async function logoutAdmin() {
+  if (!state.supabase) return;
+  await state.supabase.auth.signOut();
+  state.user = null;
+  state.isBootstrappedSession = false;
+  document.getElementById('dashboard-screen')?.classList.add('hidden');
+  document.getElementById('login-screen')?.classList.remove('hidden');
+  const pwd = document.getElementById('login-password');
+  if (pwd) pwd.value = '';
+  showToast('Đã đăng xuất khỏi phiên quản trị.', 'info');
+}
+
+async function getAccessTokenOrThrow() {
+  if (!state.supabase) throw new Error('Chưa kết nối Supabase.');
+  const { data, error } = await state.supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  if (error || !token) {
+    throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
   }
-  localStorage.removeItem(STORAGE_KEY_LOCAL);
-  state.auth = null;
-  resetDirtyTracking();
-  document.getElementById('dashboard-screen').classList.add('hidden');
-  document.getElementById('login-screen').classList.remove('hidden');
-  document.getElementById('login-token').value = '';
+  return token;
 }
 
 // ============================================================================
-// LOAD CMS CONTENT FROM GITHUB (content/projects.json, posts.json, profile.json)
+// 2. LOAD ALL WORKSPACE DATA FROM SUPABASE
 // ============================================================================
-async function loadAllWorkspaceData() {
-  resetDirtyTracking();
-  state.needsBootstrap = false;
+async function loadAllWorkspaceData(silent = false) {
+  if (!state.supabase) return;
+  setSyncStatus('saving', 'Đang tải dữ liệu Supabase...');
 
-  let loadedFromGitHub = false;
   try {
-    const [projTxt, postsTxt, profTxt] = await Promise.all([
-      ghGetFileText('content/projects.json'),
-      ghGetFileText('content/posts.json'),
-      ghGetFileText('content/profile.json')
+    const [catRes, projRes, postsRes, mediaRes, profRes] = await Promise.all([
+      state.supabase
+        .from('project_categories')
+        .select('*')
+        .order('sort_order', { ascending: true }),
+      state.supabase
+        .from('projects')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true }),
+      state.supabase
+        .from('posts')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('published_date', { ascending: false }),
+      state.supabase
+        .from('media_assets')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      state.supabase.from('site_profile').select('*').eq('id', 'main').maybeSingle()
     ]);
-    state.projectsDoc = JSON.parse(projTxt);
-    state.postsDoc = JSON.parse(postsTxt);
-    state.profileDoc = JSON.parse(profTxt);
-    loadedFromGitHub = true;
-  } catch (_) {
-    // Fallback to live website content/*.json if GitHub repo is newly created
-    state.needsBootstrap = true;
-    const [projRes, postsRes, profRes] = await Promise.all([
-      fetch(`/content/projects.json?t=${Date.now()}`).then((r) => r.json()),
-      fetch(`/content/posts.json?t=${Date.now()}`).then((r) => r.json()),
-      fetch(`/content/profile.json?t=${Date.now()}`).then((r) => r.json())
-    ]);
-    state.projectsDoc = projRes;
-    state.postsDoc = postsRes;
-    state.profileDoc = profRes;
-  }
 
-  document.getElementById('bootstrap-banner')?.classList.toggle('hidden', !state.needsBootstrap);
+    if (projRes.error) {
+      throw new Error(
+        `Không thể đọc bảng Supabase (${projRes.error.message}). Hãy chắc chắn bạn đã chạy file supabase/schema.sql trên Supabase SQL Editor.`
+      );
+    }
 
-  await loadMediaLibrary();
-  renderProjectsAdmin();
-  renderPostsAdmin();
-  populateProfileForm();
-  updateCountsAndSyncPill();
-  loadRecentCommits();
+    state.categories =
+      Array.isArray(catRes.data) && catRes.data.length ? catRes.data : [...DEFAULT_CATEGORIES];
+    state.projects = Array.isArray(projRes.data) ? projRes.data : [];
+    state.posts = Array.isArray(postsRes.data) ? postsRes.data : [];
+    state.mediaAssets = Array.isArray(mediaRes.data) ? mediaRes.data : [];
+    state.profileRow = profRes.data || null;
 
-  if (loadedFromGitHub) {
-    showToast('Đã nạp dữ liệu mới nhất từ GitHub repository!', 'success');
-  } else {
-    showToast('Repository mới: Bấm "Khởi tạo mã nguồn lên GitHub" để đồng bộ lần đầu.', 'info');
-  }
-}
+    // Nếu bảng dữ liệu trống hoàn toàn -> Hiển thị banner gợi ý Import 1 chạm
+    const isEmptyDatabase =
+      state.projects.length === 0 && state.posts.length === 0 && !state.profileRow;
+    document.getElementById('import-legacy-banner')?.classList.toggle('hidden', !isEmptyDatabase);
 
-async function loadMediaLibrary() {
-  const { owner, repo, branch } = state.auth;
-  const items = [];
-  try {
-    const dirList = await ghFetch(
-      `/repos/${owner}/${repo}/contents/public/images/uploads?ref=${encodeURIComponent(branch)}`
-    );
-    if (Array.isArray(dirList)) {
-      for (const f of dirList) {
-        if (f.type === 'file' && /\.(jpe?g|png|webp|svg|gif|avif)$/i.test(f.name)) {
-          items.push({
-            name: f.name,
-            path: `public/images/uploads/${f.name}`,
-            publicPath: `/public/images/uploads/${f.name}`,
-            previewUrl: f.download_url || `/public/images/uploads/${f.name}`,
-            size: f.size || 0,
-            sha: f.sha
-          });
-        }
+    // Nếu profileRow chưa có trên Supabase, tạm nạp bản xem trước từ content/profile.json để form không trống
+    if (!state.profileRow) {
+      try {
+        const fallbackProf = await fetch(`/content/profile.json?t=${Date.now()}`).then((r) =>
+          r.json()
+        );
+        state.profileRow = {
+          id: 'main',
+          site_meta: fallbackProf.siteMeta || {},
+          hero: fallbackProf.hero || {},
+          about: fallbackProf.about || {},
+          academic_leadership: fallbackProf.academicLeadership || {},
+          contact: fallbackProf.contact || {},
+          portfolio_header: {},
+          posts_header: {}
+        };
+      } catch (_) {}
+    }
+
+    renderProjectsAdmin();
+    renderPostsAdmin();
+    renderMediaGrid();
+    populateProfileForm();
+    updateSidebarBadges();
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+
+    if (!silent) {
+      if (isEmptyDatabase) {
+        showToast(
+          'Cơ sở dữ liệu Supabase đã sẵn sàng! Bấm "Import Dữ Liệu Gốc Ngay" để chuyển toàn bộ nội dung cũ vào Supabase.',
+          'info'
+        );
+      } else {
+        showToast('Đã đồng bộ dữ liệu mới nhất từ Supabase!', 'success');
       }
     }
-  } catch (_) {
-    // Folder not created on GitHub yet
+  } catch (err) {
+    setSyncStatus('error', 'Lỗi kết nối bảng');
+    showToast(err.message, 'error');
   }
+}
 
-  state.mediaFiles = items;
-  renderMediaGrid();
-  updateCountsAndSyncPill();
+function setSyncStatus(mode, label) {
+  const pill = document.getElementById('sync-status-pill');
+  if (!pill) return;
+
+  if (mode === 'saving') {
+    pill.className =
+      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-950/80 text-gold-light border border-gold/50';
+    pill.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-[10px] text-gold"></i><span>${escapeHtml(label)}</span>`;
+  } else if (mode === 'error') {
+    pill.className =
+      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-red-950/80 text-red-200 border border-red-500/40';
+    pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span><span>${escapeHtml(label)}</span>`;
+  } else {
+    pill.className =
+      'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/30';
+    pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>${escapeHtml(label)}</span>`;
+  }
+}
+
+function updateSidebarBadges() {
+  setText('badge-count-projects', String(state.projects.length));
+  setText('badge-count-posts', String(state.posts.length));
+  setText('badge-count-media', String(state.mediaAssets.length));
+  setText('media-total-label', String(state.mediaAssets.length));
+
+  const videoCount = state.mediaAssets.filter((m) => m.media_type === 'video').length;
+  const imgCount = state.mediaAssets.filter((m) => m.media_type !== 'video').length;
+  setText('media-video-count', String(videoCount));
+  setText('media-image-count', String(imgCount));
 }
 
 // ============================================================================
-// NAVIGATION & DIRTY TRACKING
+// NAVIGATION
 // ============================================================================
 function bindNavigationEvents() {
   document.querySelectorAll('.cms-nav-btn[data-tab]').forEach((btn) => {
@@ -489,13 +391,12 @@ function bindNavigationEvents() {
 
   document.getElementById('logout-btn')?.addEventListener('click', logoutAdmin);
   document.getElementById('mobile-logout-btn')?.addEventListener('click', logoutAdmin);
-
-  document.getElementById('discard-changes-btn')?.addEventListener('click', async () => {
-    if (!confirm('Hủy các thay đổi chưa lưu và tải lại dữ liệu gốc từ GitHub?')) return;
-    await loadAllWorkspaceData();
-  });
-
-  document.getElementById('bootstrap-repo-btn')?.addEventListener('click', bootstrapEntireWebsiteToGitHub);
+  document.getElementById('reload-data-btn')?.addEventListener('click', () =>
+    loadAllWorkspaceData(false)
+  );
+  document.getElementById('banner-import-btn')?.addEventListener('click', () =>
+    importLegacyContentToSupabase(false)
+  );
 }
 
 function switchTab(tabId) {
@@ -512,122 +413,620 @@ function switchTab(tabId) {
   setText('current-tab-heading', TAB_TITLES[tabId] || 'Quản trị nội dung');
 }
 
-function resetDirtyTracking() {
-  state.dirty.projects = false;
-  state.dirty.posts = false;
-  state.dirty.profile = false;
-  updateCountsAndSyncPill();
-}
+// ============================================================================
+// 3. ONE-CLICK IMPORT EXISTING WEBSITE CONTENT INTO SUPABASE
+// ============================================================================
+async function importLegacyContentToSupabase(askConfirmIfNotEmpty = true) {
+  if (!state.supabase) return;
 
-function countPendingChanges() {
-  let count = 0;
-  if (state.dirty.projects) count++;
-  if (state.dirty.posts) count++;
-  if (state.dirty.profile) count++;
-  return count;
-}
-
-function describePendingChanges() {
-  const lines = [];
-  if (state.dirty.projects) {
-    lines.push(`content/projects.json — Danh sách Dự án & Tác phẩm (${state.projectsDoc?.projects?.length || 0} dự án)`);
+  if (askConfirmIfNotEmpty && (state.projects.length > 0 || state.posts.length > 0)) {
+    const ok = confirm(
+      'Bảng Supabase đã có dữ liệu. Việc Import sẽ cập nhật / khôi phục lại 15 dự án gốc, 3 bài viết gốc và hồ sơ gốc từ thư mục content/*.json (các dự án mới có ID khác vẫn được giữ nguyên). Bạn muốn tiếp tục?'
+    );
+    if (!ok) return;
   }
-  if (state.dirty.posts) {
-    lines.push(`content/posts.json — Danh sách Bài viết & Chia sẻ (${state.postsDoc?.posts?.length || 0} bài viết)`);
-  }
-  if (state.dirty.profile) {
-    lines.push('content/profile.json — Thông tin Cá nhân, Tiểu sử & Liên hệ');
-  }
-  return lines;
-}
 
-function updateCountsAndSyncPill() {
-  setText('badge-count-projects', String(state.projectsDoc?.projects?.length || 0));
-  setText('badge-count-posts', String(state.postsDoc?.posts?.length || 0));
-  setText('badge-count-media', String(state.mediaFiles.length));
-  setText('media-total-label', String(state.mediaFiles.length));
+  const bannerBtn = document.getElementById('banner-import-btn');
+  const manualBtn = document.getElementById('manual-import-legacy-btn');
+  if (bannerBtn) bannerBtn.disabled = true;
+  if (manualBtn) manualBtn.disabled = true;
+  setSyncStatus('saving', 'Đang Import dữ liệu gốc...');
 
-  const changes = countPendingChanges();
-  const pill = document.getElementById('sync-status-pill');
-  const discardBtn = document.getElementById('discard-changes-btn');
+  try {
+    const [profileJson, projectsJson, postsJson] = await Promise.all([
+      fetch(`/content/profile.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()),
+      fetch(`/content/projects.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()),
+      fetch(`/content/posts.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json())
+    ]);
 
-  if (pill) {
-    if (changes > 0) {
-      pill.className =
-        'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-950/80 text-gold-light border border-gold/50';
-      pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gold animate-pulse"></span><span>${changes} tệp JSON chờ xuất bản</span>`;
-    } else {
-      pill.className =
-        'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/30';
-      pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Đã đồng bộ GitHub</span>`;
+    // 1. Upsert site_profile
+    const profilePayload = {
+      id: 'main',
+      site_meta: profileJson.siteMeta || {},
+      hero: {
+        showreelVideoUrl: state.profileRow?.hero?.showreelVideoUrl || '',
+        showreelBgEnabled: state.profileRow?.hero?.showreelBgEnabled ?? true,
+        showreelBgMode: state.profileRow?.hero?.showreelBgMode || 'frame',
+        showreelTitle:
+          state.profileRow?.hero?.showreelTitle || 'Director’s Showreel — ThS. Trần Hoà Yên',
+        ...(profileJson.hero || {})
+      },
+      about: profileJson.about || {},
+      academic_leadership: profileJson.academicLeadership || {},
+      contact: profileJson.contact || {},
+      portfolio_header: {
+        sectionTitle: projectsJson.sectionTitle || 'Dự Án & Tác Phẩm Tiêu Biểu',
+        sectionSubtitle: projectsJson.sectionSubtitle || '',
+        footnote:
+          '*Hình ảnh & Video được lưu trữ tốc độ cao trên Cloudflare R2 và quản trị trực tiếp qua /admin'
+      },
+      posts_header: {
+        sectionTitle: postsJson.sectionTitle || 'Góc Chia Sẻ & Ghi Chép Nghề Đạo Diễn',
+        sectionSubtitle: postsJson.sectionSubtitle || ''
+      }
+    };
+
+    const { error: profErr } = await state.supabase
+      .from('site_profile')
+      .upsert(profilePayload, { onConflict: 'id' });
+    if (profErr) throw new Error(`Lỗi lưu site_profile: ${profErr.message}`);
+
+    // 2. Upsert project_categories
+    const categoriesPayload = (projectsJson.categories || DEFAULT_CATEGORIES).map((c, idx) => ({
+      id: c.id,
+      label: c.label,
+      full_title: c.fullTitle || c.full_title || c.label,
+      sort_order: idx
+    }));
+
+    const { error: catErr } = await state.supabase
+      .from('project_categories')
+      .upsert(categoriesPayload, { onConflict: 'id' });
+    if (catErr) throw new Error(`Lỗi lưu project_categories: ${catErr.message}`);
+
+    // 3. Upsert projects
+    const projectsPayload = (projectsJson.projects || []).map((p, idx) => ({
+      id: Number(p.id) || idx + 1,
+      code: p.code || String(idx + 1).padStart(2, '0'),
+      category_id: p.category,
+      category_name: p.categoryName || '',
+      title: p.title,
+      role: p.role,
+      organization: p.organization || '',
+      format: p.format || '',
+      image_url: p.image || '',
+      image_note: p.imagePlaceholderNote || '',
+      video_url: p.videoUrl || '',
+      video_type: window.PortfolioSupabase.detectDbVideoType(p.videoUrl || ''),
+      summary: p.summary || '',
+      description: p.description || '',
+      highlights: Array.isArray(p.highlights) ? p.highlights : [],
+      gallery: Array.isArray(p.gallery) ? p.gallery : [],
+      sort_order: idx,
+      published: true
+    }));
+
+    if (projectsPayload.length) {
+      const { error: projErr } = await state.supabase
+        .from('projects')
+        .upsert(projectsPayload, { onConflict: 'id' });
+      if (projErr) throw new Error(`Lỗi lưu projects: ${projErr.message}`);
     }
-  }
 
-  if (discardBtn) {
-    discardBtn.classList.toggle('hidden', changes === 0);
+    // 4. Upsert posts
+    const postsPayload = (postsJson.posts || []).map((post, idx) => ({
+      id: Number(post.id) || idx + 1,
+      slug: post.slug,
+      title: post.title,
+      published_date: post.date || new Date().toISOString().slice(0, 10),
+      category: post.category || 'Góc Chia Sẻ',
+      read_time: post.readTime || '4 phút đọc',
+      cover_image: post.coverImage || '',
+      video_url: post.videoUrl || '',
+      excerpt: post.excerpt || '',
+      content: post.content || '',
+      published: post.published !== false,
+      sort_order: idx
+    }));
+
+    if (postsPayload.length) {
+      const { error: postsErr } = await state.supabase
+        .from('posts')
+        .upsert(postsPayload, { onConflict: 'slug' });
+      if (postsErr) throw new Error(`Lỗi lưu posts: ${postsErr.message}`);
+    }
+
+    // 4.5. Import danh mục 23+ hình ảnh hiện có trong public/images/uploads/ vào bảng media_assets
+    try {
+      const uploadsIndex = await fetch(`/public/images/uploads/index.json?t=${Date.now()}`, {
+        cache: 'no-store'
+      }).then((r) => (r.ok ? r.json() : { files: [] }));
+
+      if (Array.isArray(uploadsIndex.files) && uploadsIndex.files.length) {
+        const legacyMediaPayload = uploadsIndex.files.map((f) => ({
+          file_name: f.name,
+          object_key: `legacy/public/images/uploads/${f.name}`,
+          public_url: f.publicUrl || `/public/images/uploads/${f.name}`,
+          media_type: 'image',
+          mime_type: f.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
+          size_bytes: Number(f.size) || 0,
+          alt_text: f.name.replace(/\.[^.]+$/, '')
+        }));
+
+        await state.supabase
+          .from('media_assets')
+          .upsert(legacyMediaPayload, { onConflict: 'object_key' });
+      }
+    } catch (_) {}
+
+    // 5. Đồng bộ bộ đếm ID tự tăng trên PostgreSQL
+    await state.supabase.rpc('sync_identity_sequences').catch(() => {});
+
+    document.getElementById('import-legacy-banner')?.classList.add('hidden');
+    await loadAllWorkspaceData(true);
+
+    showToast(
+      `Import hoàn tất! Đã chuyển ${projectsPayload.length} dự án, ${postsPayload.length} bài viết và hồ sơ cá nhân vào Supabase.`,
+      'success'
+    );
+  } catch (err) {
+    setSyncStatus('error', 'Lỗi Import');
+    showToast(`Không thể Import dữ liệu: ${err.message}`, 'error');
+  } finally {
+    if (bannerBtn) bannerBtn.disabled = false;
+    if (manualBtn) manualBtn.disabled = false;
   }
 }
 
 // ============================================================================
-// TAB 1: QUẢN LÝ DỰ ÁN & TÁC PHẨM (content/projects.json)
+// 4. CLOUDFLARE R2 DIRECT PRESIGNED PUT UPLOADER (WITH LIVE % PROGRESS BAR)
+// ============================================================================
+async function uploadFilesToR2(fileList, options = {}) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return [];
+
+  const shouldOptimizeImages =
+    options.optimizeImages ??
+    (document.getElementById('media-optimize-toggle')?.checked !== false);
+
+  const onFileProgress = options.onProgress || null;
+  const globalBanner = document.getElementById('global-upload-banner');
+  const globalFileName = document.getElementById('global-upload-filename');
+  const globalBytes = document.getElementById('global-upload-bytes');
+  const globalPercent = document.getElementById('global-upload-percent');
+  const globalBar = document.getElementById('global-upload-bar');
+
+  const tabProgressBox = document.getElementById('media-upload-progress');
+  const tabProgressText = document.getElementById('media-upload-progress-text');
+  const tabProgressPct = document.getElementById('media-upload-progress-pct');
+  const tabProgressBar = document.getElementById('media-upload-progress-bar');
+  const tabProgressSub = document.getElementById('media-upload-progress-sub');
+
+  const uploadedRecords = [];
+
+  globalBanner?.classList.remove('hidden');
+  tabProgressBox?.classList.remove('hidden');
+
+  try {
+    const accessToken = await getAccessTokenOrThrow();
+
+    for (let i = 0; i < files.length; i++) {
+      const rawFile = files[i];
+      const isImage = rawFile.type.startsWith('image/');
+      const isVideo =
+        rawFile.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(rawFile.name);
+
+      if (!isImage && !isVideo) {
+        showToast(
+          `Bỏ qua "${rawFile.name}": Chỉ hỗ trợ Ảnh (.jpg, .png, .webp, .svg, .gif, .avif) và Video (.mp4, .webm, .mov).`,
+          'error'
+        );
+        continue;
+      }
+
+      // Chuẩn bị tệp & đọc thông số kích thước / thời lượng
+      let uploadBlob = rawFile;
+      let uploadName = rawFile.name;
+      let contentType = rawFile.type;
+      let meta = { width: null, height: null, duration: null };
+
+      if (isImage) {
+        const prepared = await prepareImageBlob(rawFile, shouldOptimizeImages);
+        uploadBlob = prepared.blob;
+        uploadName = prepared.fileName;
+        contentType = prepared.contentType;
+        meta.width = prepared.width;
+        meta.height = prepared.height;
+      } else if (isVideo) {
+        meta = await extractVideoMetadata(rawFile);
+        if (!contentType) {
+          const ext = (rawFile.name.split('.').pop() || 'mp4').toLowerCase();
+          contentType =
+            ext === 'webm' ? 'video/webm' : ext === 'mov' ? 'video/quicktime' : 'video/mp4';
+        }
+      }
+
+      const labelPrefix =
+        files.length > 1 ? `(${i + 1}/${files.length}) ${uploadName}` : uploadName;
+
+      const updateProgressUi = (pct, loaded, total) => {
+        const safePct = Math.min(100, Math.max(0, Math.round(pct)));
+        const bytesLabel = `${formatFileSize(loaded)} / ${formatFileSize(total)}`;
+
+        if (globalFileName) globalFileName.textContent = `Đang tải lên R2: ${labelPrefix}`;
+        if (globalBytes) globalBytes.textContent = bytesLabel;
+        if (globalPercent) globalPercent.textContent = `${safePct}%`;
+        if (globalBar) globalBar.style.width = `${safePct}%`;
+
+        if (tabProgressText) tabProgressText.textContent = `Đang tải lên R2: ${labelPrefix}`;
+        if (tabProgressPct) tabProgressPct.textContent = `${safePct}%`;
+        if (tabProgressBar) tabProgressBar.style.width = `${safePct}%`;
+        if (tabProgressSub) tabProgressSub.textContent = bytesLabel;
+
+        if (onFileProgress) {
+          onFileProgress({ percent: safePct, loaded, total, fileName: uploadName });
+        }
+      };
+
+      updateProgressUi(0, 0, uploadBlob.size);
+
+      // Bước 1: Xin cấp Presigned PUT URL từ Serverless API /api/r2-presign
+      const presignRes = await fetch('/api/r2-presign', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({
+          fileName: uploadName,
+          contentType,
+          fileSize: uploadBlob.size
+        })
+      });
+
+      const presignData = await presignRes.json().catch(() => ({}));
+      if (!presignRes.ok || !presignData.uploadUrl) {
+        throw new Error(
+          presignData.error || `Không thể lấy Presigned URL từ máy chủ (HTTP ${presignRes.status}).`
+        );
+      }
+
+      // Bước 2: Tải trực tiếp file từ trình duyệt lên bucket hoayen-media trên Cloudflare R2
+      await putBlobWithProgress(
+        presignData.uploadUrl,
+        uploadBlob,
+        presignData.contentType || contentType,
+        (loaded, total) => {
+          const pct = total > 0 ? (loaded / total) * 100 : 0;
+          updateProgressUi(pct, loaded, total);
+        }
+      );
+
+      updateProgressUi(100, uploadBlob.size, uploadBlob.size);
+
+      // Bước 3: Lưu đường dẫn công khai https://media.hoayendirector.com/... vào bảng media_assets trên Supabase
+      const insertPayload = {
+        file_name: uploadName,
+        object_key: presignData.objectKey,
+        public_url: presignData.publicUrl,
+        media_type: presignData.mediaType,
+        mime_type: presignData.contentType || contentType,
+        size_bytes: uploadBlob.size,
+        width: meta.width,
+        height: meta.height,
+        duration_seconds: meta.duration,
+        alt_text: uploadName.replace(/\.[^.]+$/, ''),
+        uploaded_by: state.user?.id || null
+      };
+
+      const { data: savedAsset, error: dbErr } = await state.supabase
+        .from('media_assets')
+        .insert(insertPayload)
+        .select('*')
+        .single();
+
+      if (dbErr) {
+        throw new Error(`Tệp đã lên R2 nhưng lỗi lưu vào bảng media_assets: ${dbErr.message}`);
+      }
+
+      state.mediaAssets.unshift(savedAsset);
+      uploadedRecords.push(savedAsset);
+    }
+
+    renderMediaGrid();
+    updateSidebarBadges();
+
+    if (uploadedRecords.length) {
+      showToast(
+        `Đã tải thành công ${uploadedRecords.length} tệp lên Cloudflare R2 (${uploadedRecords[0].public_url})!`,
+        'success'
+      );
+    }
+  } catch (err) {
+    showToast(`Lỗi tải tệp lên Cloudflare R2: ${err.message}`, 'error');
+  } finally {
+    setTimeout(() => {
+      globalBanner?.classList.add('hidden');
+      tabProgressBox?.classList.add('hidden');
+      if (globalBar) globalBar.style.width = '0%';
+      if (tabProgressBar) tabProgressBar.style.width = '0%';
+    }, 600);
+  }
+
+  return uploadedRecords;
+}
+
+function putBlobWithProgress(uploadUrl, blob, contentType, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    if (contentType) {
+      xhr.setRequestHeader('Content-Type', contentType);
+    }
+
+    xhr.upload.addEventListener('progress', (evt) => {
+      if (evt.lengthComputable && typeof onProgress === 'function') {
+        onProgress(evt.loaded, evt.total);
+      }
+    });
+
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+      } else {
+        reject(
+          new Error(
+            `Cloudflare R2 từ chối PUT (HTTP ${xhr.status}). Vui lòng kiểm tra khóa R2 hoặc cấu hình CORS trên bucket hoayen-media.`
+          )
+        );
+      }
+    });
+
+    xhr.addEventListener('error', () => {
+      reject(
+        new Error(
+          'Lỗi mạng hoặc CORS khi tải trực tiếp lên Cloudflare R2. Hãy đảm bảo bucket hoayen-media đã bật CORS cho phép phương thức PUT từ tên miền của bạn.'
+        )
+      );
+    });
+
+    xhr.addEventListener('abort', () => {
+      reject(new Error('Quá trình tải lên đã bị hủy.'));
+    });
+
+    xhr.send(blob);
+  });
+}
+
+async function prepareImageBlob(file, optimize = true) {
+  const rawBaseName = file.name.replace(/\.[^.]+$/, '');
+  const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  const safeBase = slugifyVietnamese(rawBaseName) || `anh-${Date.now()}`;
+  const isSvgOrGif = /svg|gif/i.test(file.type) || rawExt === 'svg' || rawExt === 'gif';
+
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Không thể đọc kích thước ảnh'));
+      el.src = bitmapUrl;
+    });
+
+    if (!optimize || isSvgOrGif) {
+      return {
+        blob: file,
+        fileName: `${safeBase}.${rawExt}`,
+        contentType: file.type || 'image/jpeg',
+        width: img.naturalWidth || img.width || null,
+        height: img.naturalHeight || img.height || null
+      };
+    }
+
+    const maxDim = 1920;
+    let width = img.naturalWidth || img.width;
+    let height = img.naturalHeight || img.height;
+
+    if (width > maxDim || height > maxDim) {
+      if (width >= height) {
+        height = Math.round((height * maxDim) / width);
+        width = maxDim;
+      } else {
+        width = Math.round((width * maxDim) / height);
+        height = maxDim;
+      }
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const keepPng = file.type === 'image/png';
+    const outMime = keepPng ? 'image/png' : 'image/jpeg';
+    const outExt = keepPng ? 'png' : 'jpg';
+
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Không thể nén ảnh'))),
+        outMime,
+        keepPng ? undefined : 0.88
+      );
+    });
+
+    return {
+      blob,
+      fileName: `${safeBase}.${outExt}`,
+      contentType: outMime,
+      width,
+      height
+    };
+  } catch (_) {
+    return {
+      blob: file,
+      fileName: `${safeBase}.${rawExt}`,
+      contentType: file.type || 'image/jpeg',
+      width: null,
+      height: null
+    };
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
+}
+
+function extractVideoMetadata(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.muted = true;
+
+    const cleanup = (result) => {
+      URL.revokeObjectURL(url);
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => {
+      cleanup({ width: null, height: null, duration: null });
+    }, 6000);
+
+    video.onloadedmetadata = () => {
+      clearTimeout(timer);
+      const dur = Number.isFinite(video.duration)
+        ? Math.round(video.duration * 100) / 100
+        : null;
+      cleanup({
+        width: video.videoWidth || null,
+        height: video.videoHeight || null,
+        duration: dur
+      });
+    };
+
+    video.onerror = () => {
+      clearTimeout(timer);
+      cleanup({ width: null, height: null, duration: null });
+    };
+
+    video.src = url;
+  });
+}
+
+// ============================================================================
+// 5. TAB 1: DỰ ÁN & TÁC PHẨM (public.projects)
 // ============================================================================
 function bindProjectsEvents() {
   document.getElementById('project-search-input')?.addEventListener('input', renderProjectsAdmin);
   document.getElementById('project-filter-select')?.addEventListener('change', renderProjectsAdmin);
 
-  document.getElementById('renumber-projects-btn')?.addEventListener('click', () => {
-    const list = state.projectsDoc?.projects || [];
-    list.forEach((p, idx) => {
-      p.code = String(idx + 1).padStart(2, '0');
-    });
-    state.dirty.projects = true;
-    renderProjectsAdmin();
-    updateCountsAndSyncPill();
-    showToast('Đã đánh lại mã số thứ tự #01 → #' + String(list.length).padStart(2, '0'), 'success');
-  });
-
+  document.getElementById('renumber-projects-btn')?.addEventListener('click', renumberAllProjects);
   document.getElementById('add-project-btn')?.addEventListener('click', () => openProjectEditor(null));
   document.getElementById('close-project-editor-btn')?.addEventListener('click', closeProjectEditor);
   document.getElementById('cancel-project-editor-btn')?.addEventListener('click', closeProjectEditor);
 
   document.getElementById('proj-edit-image')?.addEventListener('input', (e) => {
     document.getElementById('proj-edit-img-preview').src =
-      resolveAdminPreviewUrl(e.target.value) || EMPTY_GIF;
+      resolvePreviewUrl(e.target.value) || EMPTY_GIF;
   });
 
   document.getElementById('proj-upload-img-btn')?.addEventListener('click', () => {
-    triggerQuickSingleUpload((publicPath, previewUrl) => {
-      document.getElementById('proj-edit-image').value = publicPath;
-      document.getElementById('proj-edit-img-preview').src = previewUrl;
+    triggerQuickSingleUpload('image', (asset) => {
+      document.getElementById('proj-edit-image').value = asset.public_url;
+      document.getElementById('proj-edit-img-preview').src = asset.public_url;
     });
   });
 
   document.getElementById('proj-pick-img-btn')?.addEventListener('click', () => {
-    openMediaPicker((publicPath, previewUrl) => {
-      document.getElementById('proj-edit-image').value = publicPath;
-      document.getElementById('proj-edit-img-preview').src = previewUrl;
+    openMediaPicker('image', (asset) => {
+      document.getElementById('proj-edit-image').value = asset.public_url;
+      document.getElementById('proj-edit-img-preview').src = asset.public_url;
     });
   });
 
-  document.getElementById('save-project-editor-btn')?.addEventListener('click', saveProjectFromEditor);
+  // Video controls inside Project Editor Modal
+  document.getElementById('proj-edit-video')?.addEventListener('input', (e) => {
+    renderProjectEditorVideoPreview(e.target.value);
+  });
+
+  document.getElementById('proj-clear-video-btn')?.addEventListener('click', () => {
+    document.getElementById('proj-edit-video').value = '';
+    renderProjectEditorVideoPreview('');
+  });
+
+  document.getElementById('proj-upload-video-btn')?.addEventListener('click', () => {
+    const progWrap = document.getElementById('proj-video-upload-progress');
+    const progLabel = document.getElementById('proj-video-progress-label');
+    const progPct = document.getElementById('proj-video-progress-pct');
+    const progBar = document.getElementById('proj-video-progress-bar');
+
+    triggerQuickSingleUpload(
+      'video',
+      (asset) => {
+        document.getElementById('proj-edit-video').value = asset.public_url;
+        renderProjectEditorVideoPreview(asset.public_url);
+        progWrap?.classList.add('hidden');
+      },
+      ({ percent, loaded, total, fileName }) => {
+        progWrap?.classList.remove('hidden');
+        if (progLabel) {
+          progLabel.textContent = `${fileName} (${formatFileSize(loaded)} / ${formatFileSize(total)})`;
+        }
+        if (progPct) progPct.textContent = `${percent}%`;
+        if (progBar) progBar.style.width = `${percent}%`;
+      }
+    );
+  });
+
+  document.getElementById('proj-pick-video-btn')?.addEventListener('click', () => {
+    openMediaPicker('video', (asset) => {
+      document.getElementById('proj-edit-video').value = asset.public_url;
+      renderProjectEditorVideoPreview(asset.public_url);
+    });
+  });
+
+  document
+    .getElementById('save-project-editor-btn')
+    ?.addEventListener('click', saveProjectFromEditor);
+}
+
+function renderProjectEditorVideoPreview(rawUrl) {
+  const wrap = document.getElementById('proj-edit-video-preview-wrap');
+  const box = document.getElementById('proj-edit-video-preview');
+  if (!wrap || !box) return;
+
+  box.innerHTML = '';
+  const parsed = window.PortfolioSupabase.parseVideoSource(rawUrl || '');
+  if (parsed.type === 'none') {
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  if (parsed.type === 'youtube') {
+    box.innerHTML = `<iframe src="${escapeHtml(parsed.embedUrl)}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+  } else {
+    box.innerHTML = `<video src="${escapeHtml(parsed.src)}" controls playsinline preload="metadata" class="w-full h-full object-contain bg-black"></video>`;
+  }
 }
 
 function populateProjectCategorySelectors() {
-  const cats = (state.projectsDoc?.categories || []).filter((c) => c.id !== 'all');
+  const cats = (state.categories.length ? state.categories : DEFAULT_CATEGORIES).filter(
+    (c) => c.id !== 'all'
+  );
   const filterSel = document.getElementById('project-filter-select');
   const editSel = document.getElementById('proj-edit-category');
 
   if (filterSel) {
     const current = filterSel.value || 'all';
     filterSel.innerHTML =
-      `<option value="all">Tất cả nhóm danh mục (${state.projectsDoc?.projects?.length || 0})</option>` +
+      `<option value="all">Tất cả nhóm danh mục (${state.projects.length})</option>` +
       cats.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join('');
     filterSel.value = current;
   }
 
   if (editSel) {
     editSel.innerHTML = cats
-      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.fullTitle || c.label)}</option>`)
+      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.full_title || c.label)}</option>`)
       .join('');
   }
 }
@@ -637,14 +1036,13 @@ function renderProjectsAdmin() {
   const container = document.getElementById('admin-projects-list');
   if (!container) return;
 
-  const projects = state.projectsDoc?.projects || [];
   const q = (document.getElementById('project-search-input')?.value || '').trim().toLowerCase();
   const catFilter = document.getElementById('project-filter-select')?.value || 'all';
 
-  const filtered = projects
+  const filtered = state.projects
     .map((proj, realIdx) => ({ proj, realIdx }))
     .filter(({ proj }) => {
-      if (catFilter !== 'all' && proj.category !== catFilter) return false;
+      if (catFilter !== 'all' && proj.category_id !== catFilter) return false;
       if (!q) return true;
       return (
         (proj.title || '').toLowerCase().includes(q) ||
@@ -657,7 +1055,11 @@ function renderProjectsAdmin() {
   if (!filtered.length) {
     container.innerHTML = `
       <div class="p-10 rounded-2xl bg-slateDark border border-white/[0.06] text-center text-xs text-[#8E96A8]">
-        Không tìm thấy dự án nào phù hợp bộ lọc.
+        ${
+          state.projects.length === 0
+            ? 'Bảng <code>projects</code> trên Supabase hiện đang trống. Hãy bấm <strong>“Import Dữ Liệu Gốc Ngay”</strong> hoặc <strong>“Thêm dự án mới”</strong>!'
+            : 'Không tìm thấy dự án nào phù hợp bộ lọc.'
+        }
       </div>
     `;
     return;
@@ -667,7 +1069,8 @@ function renderProjectsAdmin() {
 
   container.innerHTML = filtered
     .map(({ proj, realIdx }) => {
-      const thumb = resolveAdminPreviewUrl(proj.image) || EMPTY_GIF;
+      const thumb = resolvePreviewUrl(proj.image_url) || EMPTY_GIF;
+      const hasVideo = Boolean(proj.video_url && proj.video_url.trim());
       return `
       <div
         class="draggable-row rounded-2xl bg-slateDark border border-white/[0.08] hover:border-gold/40 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all"
@@ -683,7 +1086,15 @@ function renderProjectsAdmin() {
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-gold/15 text-gold">#${escapeHtml(proj.code || String(realIdx + 1).padStart(2, '0'))}</span>
-              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-obsidian text-gold-light border border-gold/25 truncate">${escapeHtml(proj.categoryName || proj.category)}</span>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-obsidian text-gold-light border border-gold/25 truncate">${escapeHtml(proj.category_name || proj.category_id)}</span>
+              ${
+                hasVideo
+                  ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-950/90 text-emerald-300 border border-emerald-500/35 inline-flex items-center gap-1">
+                       <i class="fa-solid fa-video text-[9px]"></i>
+                       <span>${proj.video_type === 'youtube' ? 'YouTube' : 'R2 Video'}</span>
+                     </span>`
+                  : ''
+              }
             </div>
             <h4 class="font-editorial text-base font-bold text-ivory truncate mt-1">${escapeHtml(proj.title)}</h4>
             <p class="text-xs text-[#9BA3B4] truncate">${escapeHtml(proj.role)} • ${escapeHtml(proj.organization || '')}</p>
@@ -694,7 +1105,7 @@ function renderProjectsAdmin() {
           <button type="button" onclick="moveProject(${realIdx}, -1)" ${realIdx === 0 ? 'disabled' : ''} title="Đưa lên trên" class="w-8 h-8 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 disabled:opacity-30 text-xs text-[#C8CDD8] cursor-pointer">
             <i class="fa-solid fa-arrow-up"></i>
           </button>
-          <button type="button" onclick="moveProject(${realIdx}, 1)" ${realIdx === projects.length - 1 ? 'disabled' : ''} title="Đưa xuống dưới" class="w-8 h-8 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 disabled:opacity-30 text-xs text-[#C8CDD8] cursor-pointer">
+          <button type="button" onclick="moveProject(${realIdx}, 1)" ${realIdx === state.projects.length - 1 ? 'disabled' : ''} title="Đưa xuống dưới" class="w-8 h-8 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 disabled:opacity-30 text-xs text-[#C8CDD8] cursor-pointer">
             <i class="fa-solid fa-arrow-down"></i>
           </button>
           <button type="button" onclick="openProjectEditor(${Number(proj.id)})" class="px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/35 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold transition-colors cursor-pointer">
@@ -717,74 +1128,120 @@ function renderProjectsAdmin() {
       });
       row.addEventListener('dragend', () => {
         row.classList.remove('dragging');
-        container.querySelectorAll('.draggable-row').forEach((r) => r.classList.remove('drag-target'));
+        container
+          .querySelectorAll('.draggable-row')
+          .forEach((r) => r.classList.remove('drag-target'));
       });
       row.addEventListener('dragover', (e) => {
         e.preventDefault();
         row.classList.add('drag-target');
       });
       row.addEventListener('dragleave', () => row.classList.remove('drag-target'));
-      row.addEventListener('drop', (e) => {
+      row.addEventListener('drop', async (e) => {
         e.preventDefault();
         row.classList.remove('drag-target');
         const targetIdx = Number(row.getAttribute('data-idx'));
         if (state.dragSourceProjectIdx !== null && state.dragSourceProjectIdx !== targetIdx) {
-          const list = state.projectsDoc.projects;
-          const [moved] = list.splice(state.dragSourceProjectIdx, 1);
-          list.splice(targetIdx, 0, moved);
-          state.dirty.projects = true;
+          const [moved] = state.projects.splice(state.dragSourceProjectIdx, 1);
+          state.projects.splice(targetIdx, 0, moved);
           renderProjectsAdmin();
-          updateCountsAndSyncPill();
+          await persistProjectSortOrders();
         }
       });
     });
   }
 }
 
-window.moveProject = function moveProject(index, delta) {
-  const list = state.projectsDoc?.projects || [];
-  const target = index + delta;
-  if (target < 0 || target >= list.length) return;
-  const tmp = list[index];
-  list[index] = list[target];
-  list[target] = tmp;
-  state.dirty.projects = true;
+async function persistProjectSortOrders(alsoUpdateCodes = false) {
+  if (!state.supabase || !state.projects.length) return;
+  setSyncStatus('saving', 'Đang lưu thứ tự...');
+  try {
+    await Promise.all(
+      state.projects.map((p, idx) => {
+        p.sort_order = idx;
+        const patch = { sort_order: idx };
+        if (alsoUpdateCodes) {
+          p.code = String(idx + 1).padStart(2, '0');
+          patch.code = p.code;
+        }
+        return state.supabase.from('projects').update(patch).eq('id', p.id);
+      })
+    );
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+  } catch (err) {
+    setSyncStatus('error', 'Lỗi lưu thứ tự');
+    showToast(`Không thể lưu thứ tự dự án: ${err.message}`, 'error');
+  }
+}
+
+async function renumberAllProjects() {
+  if (!state.projects.length) return;
+  await persistProjectSortOrders(true);
   renderProjectsAdmin();
-  updateCountsAndSyncPill();
+  showToast(
+    `Đã đánh lại mã số thứ tự #01 → #${String(state.projects.length).padStart(2, '0')} trên Supabase!`,
+    'success'
+  );
+}
+
+window.moveProject = async function moveProject(index, delta) {
+  const target = index + delta;
+  if (target < 0 || target >= state.projects.length) return;
+  const tmp = state.projects[index];
+  state.projects[index] = state.projects[target];
+  state.projects[target] = tmp;
+  renderProjectsAdmin();
+  await persistProjectSortOrders(false);
 };
 
-window.deleteProject = function deleteProject(projectId) {
-  const list = state.projectsDoc?.projects || [];
-  const proj = list.find((p) => Number(p.id) === Number(projectId));
+window.deleteProject = async function deleteProject(projectId) {
+  const proj = state.projects.find((p) => Number(p.id) === Number(projectId));
   if (!proj) return;
-  if (!confirm(`Bạn có chắc chắn muốn xóa dự án "${proj.title}" không?`)) return;
+  if (!confirm(`Bạn có chắc chắn muốn xóa dự án "${proj.title}" khỏi Supabase không?`)) return;
 
-  state.projectsDoc.projects = list.filter((p) => Number(p.id) !== Number(projectId));
-  state.dirty.projects = true;
-  renderProjectsAdmin();
-  updateCountsAndSyncPill();
-  showToast(`Đã xóa "${proj.title}" (Bấm "Lưu & Xuất bản" để cập nhật lên GitHub).`, 'info');
+  setSyncStatus('saving', 'Đang xóa dự án...');
+  try {
+    const { error } = await state.supabase.from('projects').delete().eq('id', proj.id);
+    if (error) throw error;
+
+    state.projects = state.projects.filter((p) => Number(p.id) !== Number(projectId));
+    renderProjectsAdmin();
+    updateSidebarBadges();
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+    showToast(`Đã xóa dự án "${proj.title}" khỏi website!`, 'success');
+  } catch (err) {
+    setSyncStatus('error', 'Lỗi xóa');
+    showToast(`Không thể xóa dự án: ${err.message}`, 'error');
+  }
 };
 
 window.openProjectEditor = function openProjectEditor(projectId) {
   populateProjectCategorySelectors();
-  const list = state.projectsDoc?.projects || [];
-  const existing = projectId !== null ? list.find((p) => Number(p.id) === Number(projectId)) : null;
+  const existing =
+    projectId !== null ? state.projects.find((p) => Number(p.id) === Number(projectId)) : null;
 
-  setText('project-modal-heading', existing ? 'Chỉnh sửa Dự án & Tác phẩm' : 'Thêm Dự án / Chương trình Mới');
+  setText(
+    'project-modal-heading',
+    existing ? 'Chỉnh sửa Dự án & Video Tác phẩm' : 'Thêm Dự án / Chương trình Mới'
+  );
 
   document.getElementById('proj-edit-id').value = existing ? String(existing.id) : '';
   document.getElementById('proj-edit-title').value = existing?.title || '';
   document.getElementById('proj-edit-code').value =
-    existing?.code || String(list.length + 1).padStart(2, '0');
-  document.getElementById('proj-edit-category').value = existing?.category || 'cau-truyen-hinh';
+    existing?.code || String(state.projects.length + 1).padStart(2, '0');
+  document.getElementById('proj-edit-category').value =
+    existing?.category_id || 'cau-truyen-hinh';
   document.getElementById('proj-edit-role').value = existing?.role || '';
   document.getElementById('proj-edit-org').value = existing?.organization || '';
   document.getElementById('proj-edit-format').value = existing?.format || '';
-  document.getElementById('proj-edit-image').value = existing?.image || '';
+  document.getElementById('proj-edit-image').value = existing?.image_url || '';
   document.getElementById('proj-edit-img-preview').src =
-    resolveAdminPreviewUrl(existing?.image) || EMPTY_GIF;
-  document.getElementById('proj-edit-img-note').value = existing?.imagePlaceholderNote || '';
+    resolvePreviewUrl(existing?.image_url) || EMPTY_GIF;
+  document.getElementById('proj-edit-img-note').value = existing?.image_note || '';
+  document.getElementById('proj-edit-video').value = existing?.video_url || '';
+  document.getElementById('proj-video-upload-progress')?.classList.add('hidden');
+  renderProjectEditorVideoPreview(existing?.video_url || '');
+
   document.getElementById('proj-edit-summary').value = existing?.summary || '';
   document.getElementById('proj-edit-description').value = existing?.description || '';
   document.getElementById('proj-edit-highlights').value = Array.isArray(existing?.highlights)
@@ -795,10 +1252,11 @@ window.openProjectEditor = function openProjectEditor(projectId) {
 };
 
 function closeProjectEditor() {
+  renderProjectEditorVideoPreview('');
   document.getElementById('project-editor-modal').classList.add('hidden');
 }
 
-function saveProjectFromEditor() {
+async function saveProjectFromEditor() {
   const title = document.getElementById('proj-edit-title').value.trim();
   const role = document.getElementById('proj-edit-role').value.trim();
   if (!title || !role) {
@@ -806,57 +1264,99 @@ function saveProjectFromEditor() {
     return;
   }
 
-  const catId = document.getElementById('proj-edit-category').value;
-  const catObj = (state.projectsDoc?.categories || []).find((c) => c.id === catId);
-  const categoryName = catObj?.fullTitle || catObj?.label || catId;
+  const saveBtn = document.getElementById('save-project-editor-btn');
+  saveBtn.disabled = true;
+  setSyncStatus('saving', 'Đang lưu dự án...');
 
-  const highlights = document
-    .getElementById('proj-edit-highlights')
-    .value.split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  try {
+    // Đảm bảo bảng project_categories đã có danh mục trước khi lưu khóa ngoại
+    if (!state.categories.length) {
+      await state.supabase
+        .from('project_categories')
+        .upsert(DEFAULT_CATEGORIES, { onConflict: 'id' });
+      state.categories = [...DEFAULT_CATEGORIES];
+    }
 
-  const editIdRaw = document.getElementById('proj-edit-id').value;
-  const list = state.projectsDoc.projects;
+    const catId = document.getElementById('proj-edit-category').value;
+    const catObj = state.categories.find((c) => c.id === catId);
+    const categoryName = catObj?.full_title || catObj?.label || catId;
 
-  const payload = {
-    id: editIdRaw
-      ? Number(editIdRaw)
-      : list.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0) + 1,
-    code:
-      document.getElementById('proj-edit-code').value.trim() ||
-      String(list.length + 1).padStart(2, '0'),
-    category: catId,
-    categoryName,
-    title,
-    role,
-    organization: document.getElementById('proj-edit-org').value.trim(),
-    format: document.getElementById('proj-edit-format').value.trim(),
-    image:
-      document.getElementById('proj-edit-image').value.trim() ||
-      'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&q=80',
-    imagePlaceholderNote: document.getElementById('proj-edit-img-note').value.trim(),
-    summary: document.getElementById('proj-edit-summary').value.trim(),
-    description: document.getElementById('proj-edit-description').value.trim(),
-    highlights
-  };
+    const highlights = document
+      .getElementById('proj-edit-highlights')
+      .value.split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-  if (editIdRaw) {
-    const idx = list.findIndex((p) => Number(p.id) === Number(editIdRaw));
-    if (idx >= 0) list[idx] = payload;
-  } else {
-    list.unshift(payload);
+    const videoUrl = document.getElementById('proj-edit-video').value.trim();
+    const videoType = window.PortfolioSupabase.detectDbVideoType(videoUrl);
+    const editIdRaw = document.getElementById('proj-edit-id').value;
+
+    const payload = {
+      code:
+        document.getElementById('proj-edit-code').value.trim() ||
+        String(state.projects.length + 1).padStart(2, '0'),
+      category_id: catId,
+      category_name: categoryName,
+      title,
+      role,
+      organization: document.getElementById('proj-edit-org').value.trim(),
+      format: document.getElementById('proj-edit-format').value.trim(),
+      image_url:
+        document.getElementById('proj-edit-image').value.trim() ||
+        'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&q=80',
+      image_note: document.getElementById('proj-edit-img-note').value.trim(),
+      video_url: videoUrl,
+      video_type: videoType,
+      summary: document.getElementById('proj-edit-summary').value.trim(),
+      description: document.getElementById('proj-edit-description').value.trim(),
+      highlights,
+      published: true
+    };
+
+    if (editIdRaw) {
+      const { data, error } = await state.supabase
+        .from('projects')
+        .update(payload)
+        .eq('id', Number(editIdRaw))
+        .select('*')
+        .single();
+      if (error) throw error;
+
+      const idx = state.projects.findIndex((p) => Number(p.id) === Number(editIdRaw));
+      if (idx >= 0) state.projects[idx] = data;
+    } else {
+      // Đảm bảo danh mục tồn tại trên DB nếu mới tạo lần đầu
+      await state.supabase
+        .from('project_categories')
+        .upsert(DEFAULT_CATEGORIES, { onConflict: 'id' });
+
+      payload.sort_order = 0;
+      const { data, error } = await state.supabase
+        .from('projects')
+        .insert(payload)
+        .select('*')
+        .single();
+      if (error) throw error;
+
+      state.projects.unshift(data);
+      await persistProjectSortOrders(false);
+    }
+
+    closeProjectEditor();
+    renderProjectsAdmin();
+    updateSidebarBadges();
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+    showToast(`Đã lưu dự án "${title}" trực tiếp lên website!`, 'success');
+  } catch (err) {
+    setSyncStatus('error', 'Lỗi lưu dự án');
+    showToast(`Không thể lưu dự án: ${err.message}`, 'error');
+  } finally {
+    saveBtn.disabled = false;
   }
-
-  state.dirty.projects = true;
-  closeProjectEditor();
-  renderProjectsAdmin();
-  updateCountsAndSyncPill();
-  showToast('Đã lưu dự án! Bấm "Lưu & Xuất bản" để commit lên GitHub.', 'success');
 }
 
 // ============================================================================
-// TAB 2: QUẢN LÝ BÀI VIẾT & CHIA SẺ (content/posts.json)
+// 6. TAB 2: BÀI VIẾT & CHIA SẺ (public.posts)
 // ============================================================================
 function bindPostsEvents() {
   document.getElementById('new-post-btn')?.addEventListener('click', () => openPostEditor(null));
@@ -866,7 +1366,7 @@ function bindPostsEvents() {
   const titleInput = document.getElementById('post-title-input');
   const slugInput = document.getElementById('post-slug-input');
   titleInput?.addEventListener('input', () => {
-    if (!state.editingPostOriginalSlug) {
+    if (!state.editingPostId) {
       slugInput.value = slugifyVietnamese(titleInput.value);
     }
   });
@@ -883,20 +1383,32 @@ function bindPostsEvents() {
 
   document.getElementById('post-cover-input')?.addEventListener('input', (e) => {
     document.getElementById('post-cover-preview').src =
-      resolveAdminPreviewUrl(e.target.value) || EMPTY_GIF;
+      resolvePreviewUrl(e.target.value) || EMPTY_GIF;
   });
 
   document.getElementById('post-upload-cover-btn')?.addEventListener('click', () => {
-    triggerQuickSingleUpload((publicPath, previewUrl) => {
-      document.getElementById('post-cover-input').value = publicPath;
-      document.getElementById('post-cover-preview').src = previewUrl;
+    triggerQuickSingleUpload('image', (asset) => {
+      document.getElementById('post-cover-input').value = asset.public_url;
+      document.getElementById('post-cover-preview').src = asset.public_url;
     });
   });
 
   document.getElementById('post-pick-cover-btn')?.addEventListener('click', () => {
-    openMediaPicker((publicPath, previewUrl) => {
-      document.getElementById('post-cover-input').value = publicPath;
-      document.getElementById('post-cover-preview').src = previewUrl;
+    openMediaPicker('image', (asset) => {
+      document.getElementById('post-cover-input').value = asset.public_url;
+      document.getElementById('post-cover-preview').src = asset.public_url;
+    });
+  });
+
+  document.getElementById('post-upload-video-btn')?.addEventListener('click', () => {
+    triggerQuickSingleUpload('video', (asset) => {
+      document.getElementById('post-video-input').value = asset.public_url;
+    });
+  });
+
+  document.getElementById('post-pick-video-btn')?.addEventListener('click', () => {
+    openMediaPicker('video', (asset) => {
+      document.getElementById('post-video-input').value = asset.public_url;
     });
   });
 
@@ -927,8 +1439,14 @@ function bindPostsEvents() {
   });
 
   document.getElementById('md-insert-image-btn')?.addEventListener('click', () => {
-    openMediaPicker((publicPath) => {
-      insertAtCursor(bodyInput, `\n![Hình minh họa](${publicPath})\n`);
+    openMediaPicker('image', (asset) => {
+      insertAtCursor(bodyInput, `\n![Hình minh họa](${asset.public_url})\n`);
+    });
+  });
+
+  document.getElementById('md-insert-video-btn')?.addEventListener('click', () => {
+    openMediaPicker('video', (asset) => {
+      insertAtCursor(bodyInput, `\n![Video tư liệu](${asset.public_url})\n`);
     });
   });
 }
@@ -937,20 +1455,20 @@ function renderPostsAdmin() {
   const container = document.getElementById('admin-posts-list');
   if (!container) return;
 
-  const posts = state.postsDoc?.posts || [];
-  if (!posts.length) {
+  if (!state.posts.length) {
     container.innerHTML = `
       <div class="p-10 rounded-2xl bg-slateDark border border-white/[0.06] text-center text-xs text-[#8E96A8]">
-        Chưa có bài viết nào. Bấm <strong>“Soạn bài viết mới”</strong> để tạo bài chia sẻ đầu tiên!
+        Chưa có bài viết nào trên Supabase. Bấm <strong>“Import Dữ Liệu Gốc Ngay”</strong> hoặc <strong>“Soạn bài viết mới”</strong>!
       </div>
     `;
     return;
   }
 
-  container.innerHTML = posts
+  container.innerHTML = state.posts
     .map((p, idx) => {
-      const thumb = resolveAdminPreviewUrl(p.coverImage) || EMPTY_GIF;
+      const thumb = resolvePreviewUrl(p.cover_image) || EMPTY_GIF;
       const isPub = p.published !== false;
+      const hasVideo = Boolean(p.video_url && p.video_url.trim());
       return `
       <div class="rounded-2xl bg-slateDark border border-white/[0.08] hover:border-gold/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
         <div class="flex items-center gap-3.5 min-w-0 flex-1">
@@ -963,7 +1481,12 @@ function renderPostsAdmin() {
                   : 'bg-zinc-800 text-zinc-300 border border-white/10'
               }">${isPub ? 'Công khai' : 'Bản nháp'}</span>
               <span class="text-[11px] text-gold font-medium">${escapeHtml(p.category || 'Góc Chia Sẻ')}</span>
-              <span class="text-[11px] text-[#7C8496]">• ${escapeHtml(p.date || '')}</span>
+              <span class="text-[11px] text-[#7C8496]">• ${escapeHtml(p.published_date || '')}</span>
+              ${
+                hasVideo
+                  ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gold/20 text-gold-light"><i class="fa-solid fa-video mr-1"></i>Video</span>`
+                  : ''
+              }
             </div>
             <h4 class="font-editorial text-base font-bold text-ivory truncate mt-1">${escapeHtml(p.title)}</h4>
             <p class="text-xs text-[#9BA3B4] truncate mt-0.5">${escapeHtml(p.excerpt || '')}</p>
@@ -974,13 +1497,13 @@ function renderPostsAdmin() {
           <button type="button" onclick="movePost(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 disabled:opacity-30 text-xs text-[#C8CDD8] cursor-pointer" title="Đưa lên trên">
             <i class="fa-solid fa-arrow-up"></i>
           </button>
-          <button type="button" onclick="movePost(${idx}, 1)" ${idx === posts.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 disabled:opacity-30 text-xs text-[#C8CDD8] cursor-pointer" title="Đưa xuống dưới">
+          <button type="button" onclick="movePost(${idx}, 1)" ${idx === state.posts.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 disabled:opacity-30 text-xs text-[#C8CDD8] cursor-pointer" title="Đưa xuống dưới">
             <i class="fa-solid fa-arrow-down"></i>
           </button>
-          <button type="button" onclick="openPostEditor('${escapeHtml(p.slug)}')" class="px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/35 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold transition-colors cursor-pointer">
+          <button type="button" onclick="openPostEditor(${Number(p.id)})" class="px-3 py-1.5 rounded-lg bg-gold/15 border border-gold/35 hover:bg-gold hover:text-obsidian text-gold-light text-xs font-semibold transition-colors cursor-pointer">
             <i class="fa-regular fa-pen-to-square mr-1"></i>Sửa bài
           </button>
-          <button type="button" onclick="deletePost('${escapeHtml(p.slug)}')" class="px-2.5 py-1.5 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-red-300 text-xs cursor-pointer" title="Xóa bài viết">
+          <button type="button" onclick="deletePost(${Number(p.id)})" class="px-2.5 py-1.5 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-red-300 text-xs cursor-pointer" title="Xóa bài viết">
             <i class="fa-regular fa-trash-can"></i>
           </button>
         </div>
@@ -990,53 +1513,69 @@ function renderPostsAdmin() {
     .join('');
 }
 
-window.movePost = function movePost(idx, delta) {
-  const list = state.postsDoc?.posts || [];
+window.movePost = async function movePost(idx, delta) {
   const target = idx + delta;
-  if (target < 0 || target >= list.length) return;
-  const tmp = list[idx];
-  list[idx] = list[target];
-  list[target] = tmp;
-  state.dirty.posts = true;
+  if (target < 0 || target >= state.posts.length) return;
+  const tmp = state.posts[idx];
+  state.posts[idx] = state.posts[target];
+  state.posts[target] = tmp;
   renderPostsAdmin();
-  updateCountsAndSyncPill();
+
+  setSyncStatus('saving', 'Đang lưu thứ tự...');
+  await Promise.all(
+    state.posts.map((p, orderIdx) => {
+      p.sort_order = orderIdx;
+      return state.supabase.from('posts').update({ sort_order: orderIdx }).eq('id', p.id);
+    })
+  );
+  setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
 };
 
-window.deletePost = function deletePost(slug) {
-  const list = state.postsDoc?.posts || [];
-  const post = list.find((p) => p.slug === slug);
+window.deletePost = async function deletePost(postId) {
+  const post = state.posts.find((p) => Number(p.id) === Number(postId));
   if (!post) return;
-  if (!confirm(`Xóa bài viết "${post.title}"?`)) return;
+  if (!confirm(`Xóa bài viết "${post.title}" khỏi Supabase?`)) return;
 
-  state.postsDoc.posts = list.filter((p) => p.slug !== slug);
-  state.dirty.posts = true;
+  setSyncStatus('saving', 'Đang xóa bài viết...');
+  try {
+    const { error } = await state.supabase.from('posts').delete().eq('id', post.id);
+    if (error) throw error;
 
-  renderPostsAdmin();
-  updateCountsAndSyncPill();
-  showToast(`Đã xóa bài viết "${post.title}" (Bấm "Lưu & Xuất bản" để cập nhật).`, 'info');
+    state.posts = state.posts.filter((p) => Number(p.id) !== Number(postId));
+    renderPostsAdmin();
+    updateSidebarBadges();
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+    showToast(`Đã xóa bài viết "${post.title}".`, 'success');
+  } catch (err) {
+    setSyncStatus('error', 'Lỗi xóa bài');
+    showToast(`Không thể xóa bài viết: ${err.message}`, 'error');
+  }
 };
 
-window.openPostEditor = function openPostEditor(slug) {
-  const posts = state.postsDoc?.posts || [];
-  const existing = slug ? posts.find((p) => p.slug === slug) : null;
+window.openPostEditor = function openPostEditor(postId) {
+  const existing =
+    postId !== null ? state.posts.find((p) => Number(p.id) === Number(postId)) : null;
+  state.editingPostId = existing ? existing.id : null;
   state.editingPostOriginalSlug = existing ? existing.slug : null;
 
   const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('post-id-input').value = existing ? String(existing.id) : '';
   document.getElementById('post-title-input').value = existing?.title || '';
   document.getElementById('post-slug-input').value = existing?.slug || '';
-  document.getElementById('post-date-input').value = existing?.date || today;
-  document.getElementById('post-category-input').value = existing?.category || 'Hậu trường Đạo diễn';
-  document.getElementById('post-readtime-input').value = existing?.readTime || '4 phút đọc';
+  document.getElementById('post-date-input').value = existing?.published_date || today;
+  document.getElementById('post-category-input').value =
+    existing?.category || 'Hậu trường Đạo diễn';
+  document.getElementById('post-readtime-input').value = existing?.read_time || '4 phút đọc';
   document.getElementById('post-published-input').value =
     existing?.published === false ? 'false' : 'true';
-  document.getElementById('post-cover-input').value = existing?.coverImage || '';
+  document.getElementById('post-cover-input').value = existing?.cover_image || '';
   document.getElementById('post-cover-preview').src =
-    resolveAdminPreviewUrl(existing?.coverImage) || EMPTY_GIF;
+    resolvePreviewUrl(existing?.cover_image) || EMPTY_GIF;
+  document.getElementById('post-video-input').value = existing?.video_url || '';
   document.getElementById('post-excerpt-input').value = existing?.excerpt || '';
   document.getElementById('post-body-input').value = existing?.content || '';
 
   document.getElementById('editor-mode-write')?.click();
-
   document.getElementById('posts-list-view').classList.add('hidden');
   document.getElementById('post-editor-view').classList.remove('hidden');
 };
@@ -1046,7 +1585,7 @@ function showPostsListView() {
   document.getElementById('posts-list-view').classList.remove('hidden');
 }
 
-function savePostFromEditor() {
+async function savePostFromEditor() {
   const title = document.getElementById('post-title-input').value.trim();
   let slug = slugifyVietnamese(document.getElementById('post-slug-input').value.trim() || title);
   const content = document.getElementById('post-body-input').value.trim();
@@ -1056,45 +1595,68 @@ function savePostFromEditor() {
     return;
   }
 
-  const posts = state.postsDoc.posts;
-  const duplicate = posts.find(
-    (p) => p.slug === slug && p.slug !== state.editingPostOriginalSlug
+  const duplicate = state.posts.find(
+    (p) => p.slug === slug && Number(p.id) !== Number(state.editingPostId)
   );
   if (duplicate) {
     slug = `${slug}-${Date.now().toString().slice(-4)}`;
   }
 
-  const existing = state.editingPostOriginalSlug
-    ? posts.find((p) => p.slug === state.editingPostOriginalSlug)
-    : null;
+  const saveBtn = document.getElementById('save-post-draft-btn');
+  saveBtn.disabled = true;
+  setSyncStatus('saving', 'Đang lưu bài viết...');
 
-  const entry = {
-    id: existing?.id || posts.reduce((m, p) => Math.max(m, Number(p.id) || 0), 0) + 1,
-    slug,
-    title,
-    date: document.getElementById('post-date-input').value || new Date().toISOString().slice(0, 10),
-    category: document.getElementById('post-category-input').value.trim() || 'Góc Chia Sẻ',
-    readTime: document.getElementById('post-readtime-input').value.trim() || '4 phút đọc',
-    coverImage:
-      document.getElementById('post-cover-input').value.trim() ||
-      'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=85',
-    excerpt: document.getElementById('post-excerpt-input').value.trim(),
-    published: document.getElementById('post-published-input').value !== 'false',
-    content
-  };
+  try {
+    const payload = {
+      slug,
+      title,
+      published_date:
+        document.getElementById('post-date-input').value || new Date().toISOString().slice(0, 10),
+      category: document.getElementById('post-category-input').value.trim() || 'Góc Chia Sẻ',
+      read_time: document.getElementById('post-readtime-input').value.trim() || '4 phút đọc',
+      cover_image:
+        document.getElementById('post-cover-input').value.trim() ||
+        'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=85',
+      video_url: document.getElementById('post-video-input').value.trim(),
+      excerpt: document.getElementById('post-excerpt-input').value.trim(),
+      published: document.getElementById('post-published-input').value !== 'false',
+      content
+    };
 
-  if (state.editingPostOriginalSlug) {
-    const idx = posts.findIndex((p) => p.slug === state.editingPostOriginalSlug);
-    if (idx >= 0) posts[idx] = entry;
-  } else {
-    posts.unshift(entry);
+    if (state.editingPostId) {
+      const { data, error } = await state.supabase
+        .from('posts')
+        .update(payload)
+        .eq('id', Number(state.editingPostId))
+        .select('*')
+        .single();
+      if (error) throw error;
+
+      const idx = state.posts.findIndex((p) => Number(p.id) === Number(state.editingPostId));
+      if (idx >= 0) state.posts[idx] = data;
+    } else {
+      payload.sort_order = 0;
+      const { data, error } = await state.supabase
+        .from('posts')
+        .insert(payload)
+        .select('*')
+        .single();
+      if (error) throw error;
+
+      state.posts.unshift(data);
+    }
+
+    showPostsListView();
+    renderPostsAdmin();
+    updateSidebarBadges();
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+    showToast(`Đã lưu bài viết "${title}" lên Supabase!`, 'success');
+  } catch (err) {
+    setSyncStatus('error', 'Lỗi lưu bài');
+    showToast(`Không thể lưu bài viết: ${err.message}`, 'error');
+  } finally {
+    saveBtn.disabled = false;
   }
-
-  state.dirty.posts = true;
-  showPostsListView();
-  renderPostsAdmin();
-  updateCountsAndSyncPill();
-  showToast('Đã lưu bài viết! Bấm "Lưu & Xuất bản" để đẩy lên GitHub.', 'success');
 }
 
 function applyMarkdownFormat(type) {
@@ -1129,7 +1691,7 @@ function insertAtCursor(ta, text) {
 }
 
 // ============================================================================
-// TAB 3: THƯ VIỆN ẢNH — UPLOAD THẲNG LÊN public/images/uploads/ TRÊN GITHUB
+// 7. TAB 3: KHO MEDIA CLOUDFLARE R2 (public.media_assets + bucket hoayen-media)
 // ============================================================================
 function bindMediaEvents() {
   const dropzone = document.getElementById('media-dropzone');
@@ -1144,31 +1706,78 @@ function bindMediaEvents() {
     e.preventDefault();
     dropzone.classList.remove('drag-over');
     if (e.dataTransfer?.files?.length) {
-      await uploadImageFilesDirectlyToGitHub(e.dataTransfer.files);
+      await uploadFilesToR2(e.dataTransfer.files);
     }
   });
 
   fileInput?.addEventListener('change', async (e) => {
     if (e.target.files?.length) {
-      await uploadImageFilesDirectlyToGitHub(e.target.files);
+      await uploadFilesToR2(e.target.files);
       fileInput.value = '';
     }
   });
 
-  document.getElementById('refresh-media-btn')?.addEventListener('click', loadMediaLibrary);
-
-  const singleInput = document.getElementById('quick-single-file-input');
-  singleInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    singleInput.value = '';
-    if (!file) return;
-    const uploaded = await uploadImageFilesDirectlyToGitHub([file]);
-    if (uploaded.length && typeof state.quickUploadCallback === 'function') {
-      state.quickUploadCallback(uploaded[0].publicPath, uploaded[0].previewUrl);
-    }
-    state.quickUploadCallback = null;
+  document.querySelectorAll('.media-filter-btn[data-media-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mediaFilter = btn.getAttribute('data-media-filter') || 'all';
+      document.querySelectorAll('.media-filter-btn[data-media-filter]').forEach((b) => {
+        const active = b.getAttribute('data-media-filter') === state.mediaFilter;
+        b.className = active
+          ? 'media-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-gold text-obsidian cursor-pointer'
+          : 'media-filter-btn px-3.5 py-1.5 rounded-full text-xs font-medium bg-slateDark border border-white/10 text-[#C8CDD8] hover:border-gold/40 cursor-pointer';
+      });
+      renderMediaGrid();
+    });
   });
 
+  document.getElementById('refresh-media-btn')?.addEventListener('click', async () => {
+    const { data, error } = await state.supabase
+      .from('media_assets')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error && Array.isArray(data)) {
+      state.mediaAssets = data;
+      renderMediaGrid();
+      updateSidebarBadges();
+      showToast('Đã làm mới danh sách Kho Media Cloudflare R2.', 'info');
+    }
+  });
+
+  // Quick single image/video upload hidden inputs
+  const singleImgInput = document.getElementById('quick-single-image-input');
+  singleImgInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    singleImgInput.value = '';
+    if (!file) return;
+    const cb = state.quickUploadCallback;
+    const onProg = state.quickUploadProgress;
+    state.quickUploadCallback = null;
+    state.quickUploadProgress = null;
+    const uploaded = await uploadFilesToR2([file], { onProgress: onProg });
+    if (uploaded.length && typeof cb === 'function') {
+      cb(uploaded[0]);
+    }
+  });
+
+  const singleVidInput = document.getElementById('quick-single-video-input');
+  singleVidInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    singleVidInput.value = '';
+    if (!file) return;
+    const cb = state.quickUploadCallback;
+    const onProg = state.quickUploadProgress;
+    state.quickUploadCallback = null;
+    state.quickUploadProgress = null;
+    const uploaded = await uploadFilesToR2([file], {
+      optimizeImages: false,
+      onProgress: onProg
+    });
+    if (uploaded.length && typeof cb === 'function') {
+      cb(uploaded[0]);
+    }
+  });
+
+  // Media Picker modal
   document.getElementById('close-media-picker-btn')?.addEventListener('click', () => {
     document.getElementById('media-picker-modal').classList.add('hidden');
   });
@@ -1178,225 +1787,159 @@ function bindMediaEvents() {
     const file = e.target.files?.[0];
     pickerUpload.value = '';
     if (!file) return;
-    const uploaded = await uploadImageFilesDirectlyToGitHub([file]);
+    const uploaded = await uploadFilesToR2([file]);
     if (uploaded.length && typeof state.mediaPickerCallback === 'function') {
-      state.mediaPickerCallback(uploaded[0].publicPath, uploaded[0].previewUrl);
+      state.mediaPickerCallback(uploaded[0]);
       document.getElementById('media-picker-modal').classList.add('hidden');
     }
   });
 }
 
-function triggerQuickSingleUpload(callback) {
+function triggerQuickSingleUpload(mediaType = 'image', callback, onProgress = null) {
   state.quickUploadCallback = callback;
-  document.getElementById('quick-single-file-input')?.click();
+  state.quickUploadProgress = onProgress;
+  if (mediaType === 'video') {
+    document.getElementById('quick-single-video-input')?.click();
+  } else {
+    document.getElementById('quick-single-image-input')?.click();
+  }
 }
 
-function openMediaPicker(callback) {
+function openMediaPicker(mediaType = 'all', callback) {
+  state.mediaPickerType = mediaType;
   state.mediaPickerCallback = callback;
+
+  const pickerInput = document.getElementById('picker-upload-input');
+  const pickerBtnLabel = document.getElementById('picker-upload-btn-label');
+  if (pickerInput) {
+    pickerInput.accept =
+      mediaType === 'video'
+        ? 'video/mp4,video/webm,video/quicktime'
+        : mediaType === 'image'
+          ? 'image/*'
+          : 'image/*,video/mp4,video/webm,video/quicktime';
+  }
+  if (pickerBtnLabel) {
+    pickerBtnLabel.textContent =
+      mediaType === 'video'
+        ? 'Tải Video (.mp4) mới lên R2'
+        : mediaType === 'image'
+          ? 'Tải Ảnh mới lên R2'
+          : 'Tải tệp mới lên R2';
+  }
+
+  const items = state.mediaAssets.filter((m) =>
+    mediaType === 'all' ? true : m.media_type === mediaType
+  );
+
   const grid = document.getElementById('media-picker-grid');
   if (grid) {
-    if (!state.mediaFiles.length) {
+    if (!items.length) {
       grid.innerHTML = `
         <div class="col-span-full py-10 text-center text-xs text-[#8E96A8]">
-          Thư mục <code>public/images/uploads/</code> chưa có ảnh nào. Hãy bấm <strong>“Upload ảnh mới”</strong> ở góc trên!
+          Chưa có ${mediaType === 'video' ? 'video (.mp4)' : 'hình ảnh'} nào trong Kho Cloudflare R2. Hãy bấm nút tải lên ở góc trên!
         </div>
       `;
     } else {
-      grid.innerHTML = state.mediaFiles
-        .map(
-          (m) => `
+      grid.innerHTML = items
+        .map((m) => {
+          const isVid = m.media_type === 'video';
+          return `
           <button
             type="button"
-            data-pick-path="${escapeHtml(m.publicPath)}"
+            data-pick-id="${escapeHtml(m.id)}"
             class="group rounded-xl overflow-hidden bg-obsidian border border-white/10 hover:border-gold text-left transition-all cursor-pointer flex flex-col"
           >
-            <div class="aspect-square w-full bg-black overflow-hidden">
-              <img src="${escapeHtml(m.previewUrl)}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+            <div class="relative aspect-video w-full bg-black overflow-hidden flex items-center justify-center">
+              ${
+                isVid
+                  ? `<video src="${escapeHtml(m.public_url)}" preload="metadata" muted playsinline class="w-full h-full object-cover"></video>
+                     <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-gold text-obsidian text-[10px] font-bold uppercase">MP4</span>`
+                  : `<img src="${escapeHtml(m.public_url)}" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform" loading="lazy" />`
+              }
             </div>
-            <div class="p-2 text-[11px] text-[#C8CDD8] truncate w-full">${escapeHtml(m.name)}</div>
+            <div class="p-2 w-full">
+              <p class="text-[11px] font-semibold text-ivory truncate">${escapeHtml(m.file_name)}</p>
+              <p class="text-[10px] text-[#7C8496] font-mono">${escapeHtml(formatFileSize(m.size_bytes || 0))}</p>
+            </div>
           </button>
-        `
-        )
+        `;
+        })
         .join('');
 
-      grid.querySelectorAll('[data-pick-path]').forEach((btn) => {
+      grid.querySelectorAll('[data-pick-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const p = btn.getAttribute('data-pick-path');
-          const found = state.mediaFiles.find((x) => x.publicPath === p);
-          if (typeof state.mediaPickerCallback === 'function') {
-            state.mediaPickerCallback(p, found?.previewUrl || p);
+          const id = btn.getAttribute('data-pick-id');
+          const found = state.mediaAssets.find((x) => x.id === id);
+          if (found && typeof state.mediaPickerCallback === 'function') {
+            state.mediaPickerCallback(found);
           }
           document.getElementById('media-picker-modal').classList.add('hidden');
         });
       });
     }
   }
+
   document.getElementById('media-picker-modal').classList.remove('hidden');
-}
-
-/**
- * Upload selected image file(s) directly to public/images/uploads/ on GitHub repository.
- */
-async function uploadImageFilesDirectlyToGitHub(fileList) {
-  const shouldOptimize = document.getElementById('media-optimize-toggle')?.checked !== false;
-  const progressBox = document.getElementById('media-upload-progress');
-  const progressText = document.getElementById('media-upload-progress-text');
-  const uploadedResults = [];
-
-  const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
-  if (!files.length) {
-    showToast('Vui lòng chọn tệp định dạng hình ảnh (.jpg, .png, .webp, .svg).', 'error');
-    return [];
-  }
-
-  progressBox?.classList.remove('hidden');
-
-  try {
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (progressText) {
-        progressText.textContent = `Đang xử lý & upload (${i + 1}/${files.length}): ${file.name}...`;
-      }
-
-      const processed = await prepareImageForUpload(file, shouldOptimize);
-      const repoPath = `public/images/uploads/${processed.filename}`;
-
-      const putRes = await ghPutFileBase64(
-        repoPath,
-        processed.base64,
-        `Upload ảnh mới: ${repoPath}`
-      );
-
-      const entry = {
-        name: processed.filename,
-        path: repoPath,
-        publicPath: `/${repoPath}`,
-        previewUrl: processed.dataUrl || putRes?.content?.download_url || `/${repoPath}`,
-        size: processed.size,
-        sha: putRes?.content?.sha || null
-      };
-
-      const existingIdx = state.mediaFiles.findIndex((m) => m.path === repoPath);
-      if (existingIdx >= 0) state.mediaFiles[existingIdx] = entry;
-      else state.mediaFiles.unshift(entry);
-
-      uploadedResults.push(entry);
-    }
-
-    renderMediaGrid();
-    updateCountsAndSyncPill();
-    loadRecentCommits();
-    showToast(
-      `Đã upload trực tiếp ${uploadedResults.length} ảnh lên public/images/uploads/ trên GitHub!`,
-      'success'
-    );
-  } catch (err) {
-    showToast(`Lỗi upload ảnh lên GitHub: ${err.message}`, 'error');
-  } finally {
-    progressBox?.classList.add('hidden');
-  }
-
-  return uploadedResults;
-}
-
-async function prepareImageForUpload(file, optimize = true) {
-  const rawBaseName = file.name.replace(/\.[^.]+$/, '');
-  const rawExt = (file.name.split('.').pop() || 'jpg').toLowerCase();
-  const safeBase = slugifyVietnamese(rawBaseName) || `anh-${Date.now()}`;
-
-  const isSvgOrGif = /svg|gif/i.test(file.type) || rawExt === 'svg' || rawExt === 'gif';
-  if (!optimize || isSvgOrGif) {
-    const buf = await file.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    const b64 = bytesToBase64(bytes);
-    const mime = file.type || 'image/jpeg';
-    return {
-      filename: `${safeBase}.${rawExt}`,
-      base64: b64,
-      dataUrl: `data:${mime};base64,${b64}`,
-      size: bytes.byteLength
-    };
-  }
-
-  const bitmapUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Không thể đọc dữ liệu ảnh'));
-      el.src = bitmapUrl;
-    });
-
-    const maxDim = 1920;
-    let { width, height } = img;
-    if (width > maxDim || height > maxDim) {
-      if (width >= height) {
-        height = Math.round((height * maxDim) / width);
-        width = maxDim;
-      } else {
-        width = Math.round((width * maxDim) / height);
-        height = maxDim;
-      }
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const keepPng = file.type === 'image/png';
-    const outMime = keepPng ? 'image/png' : 'image/jpeg';
-    const outExt = keepPng ? 'png' : 'jpg';
-    const dataUrl = canvas.toDataURL(outMime, keepPng ? undefined : 0.88);
-    const b64 = dataUrl.split(',')[1];
-    const approxBytes = Math.round((b64.length * 3) / 4);
-
-    return {
-      filename: `${safeBase}.${outExt}`,
-      base64: b64,
-      dataUrl,
-      size: approxBytes
-    };
-  } finally {
-    URL.revokeObjectURL(bitmapUrl);
-  }
 }
 
 function renderMediaGrid() {
   const grid = document.getElementById('media-grid');
   if (!grid) return;
 
-  if (!state.mediaFiles.length) {
+  const list = state.mediaAssets.filter((m) =>
+    state.mediaFilter === 'all' ? true : m.media_type === state.mediaFilter
+  );
+
+  if (!list.length) {
     grid.innerHTML = `
       <div class="col-span-full p-10 rounded-2xl bg-slateDark border border-white/[0.06] text-center text-xs text-[#8E96A8]">
-        Thư mục <code>public/images/uploads/</code> trên GitHub hiện chưa có hình ảnh nào. Hãy chọn ảnh từ máy tính để upload ngay!
+        Kho Cloudflare R2 (<code>hoayen-media</code>) chưa có tệp nào thuộc mục này. Hãy kéo thả Video (<code>.mp4</code>) hoặc Ảnh vào khung phía trên để tải lên!
       </div>
     `;
     return;
   }
 
-  grid.innerHTML = state.mediaFiles
+  grid.innerHTML = list
     .map((m) => {
-      const kb = m.size ? `${Math.max(1, Math.round(m.size / 1024))} KB` : '';
+      const isVid = m.media_type === 'video';
+      const sizeStr = formatFileSize(m.size_bytes || 0);
+      const durStr =
+        isVid && m.duration_seconds ? ` • ${formatDuration(Number(m.duration_seconds))}` : '';
+      const dimStr = !isVid && m.width && m.height ? ` • ${m.width}×${m.height}` : '';
+
       return `
       <div class="rounded-2xl bg-slateDark border border-white/[0.08] hover:border-gold/40 overflow-hidden flex flex-col justify-between group">
-        <div class="relative aspect-square bg-obsidian overflow-hidden">
-          <img src="${escapeHtml(m.previewUrl)}" alt="${escapeHtml(m.name)}" class="w-full h-full object-cover" />
+        <div class="relative aspect-video bg-obsidian overflow-hidden">
+          ${
+            isVid
+              ? `<video src="${escapeHtml(m.public_url)}" controls preload="metadata" playsinline class="w-full h-full object-contain bg-black"></video>
+                 <span class="pointer-events-none absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-gold text-obsidian text-[10px] font-bold uppercase shadow">
+                   <i class="fa-solid fa-film mr-1"></i>Video
+                 </span>`
+              : `<img src="${escapeHtml(m.public_url)}" alt="${escapeHtml(m.file_name)}" loading="lazy" class="w-full h-full object-cover" />`
+          }
         </div>
-        <div class="p-3 space-y-2">
+        <div class="p-3.5 space-y-2.5">
           <div>
-            <p class="text-xs font-semibold text-ivory truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</p>
-            <p class="text-[10px] text-[#7C8496] font-mono truncate">${escapeHtml(kb)}</p>
+            <p class="text-xs font-semibold text-ivory truncate" title="${escapeHtml(m.file_name)}">${escapeHtml(m.file_name)}</p>
+            <p class="text-[10px] text-[#7C8496] font-mono truncate">${escapeHtml(sizeStr + durStr + dimStr)}</p>
+            <p class="text-[10px] text-gold-light/80 font-mono truncate mt-0.5" title="${escapeHtml(m.public_url)}">${escapeHtml(m.public_url)}</p>
           </div>
-          <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-white/[0.06]">
-            <button type="button" onclick="copyMediaPath('${escapeHtml(m.publicPath)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-[#C8CDD8] hover:text-gold-light cursor-pointer">
-              <i class="fa-regular fa-copy mr-1"></i>Copy link
+          <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/[0.06]">
+            <button type="button" onclick="copyMediaUrl('${escapeHtml(m.public_url)}')" class="flex-1 py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-[#C8CDD8] hover:text-gold-light cursor-pointer">
+              <i class="fa-regular fa-copy mr-1"></i>Copy URL
             </button>
-            <button type="button" onclick="setAsHeroPortrait('${escapeHtml(m.publicPath)}')" title="Đặt làm ảnh Chân dung Hero" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-gold cursor-pointer">
-              <i class="fa-regular fa-user"></i>
-            </button>
-            <button type="button" onclick="deleteMediaFile('${escapeHtml(m.path)}')" title="Xóa ảnh trên GitHub" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-[11px] text-red-300 cursor-pointer">
+            ${
+              isVid
+                ? `<button type="button" onclick="useAsHeroShowreel('${escapeHtml(m.public_url)}')" title="Đặt làm Video Showreel Hero" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-gold cursor-pointer">
+                     <i class="fa-solid fa-clapperboard"></i>
+                   </button>`
+                : `<button type="button" onclick="useAsHeroPortrait('${escapeHtml(m.public_url)}')" title="Đặt làm Ảnh Chân dung Hero" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-gold/50 text-[11px] text-gold cursor-pointer">
+                     <i class="fa-regular fa-user"></i>
+                   </button>`
+            }
+            <button type="button" onclick="deleteMediaAsset('${escapeHtml(m.id)}')" title="Xóa tệp khỏi Cloudflare R2 & Supabase" class="py-1.5 px-2 rounded-lg bg-obsidian border border-white/10 hover:border-red-500/50 text-[11px] text-red-300 cursor-pointer">
               <i class="fa-regular fa-trash-can"></i>
             </button>
           </div>
@@ -1407,86 +1950,94 @@ function renderMediaGrid() {
     .join('');
 }
 
-window.copyMediaPath = async function copyMediaPath(publicPath) {
+window.copyMediaUrl = async function copyMediaUrl(url) {
   try {
-    await navigator.clipboard.writeText(publicPath);
-    showToast(`Đã sao chép đường dẫn ảnh: ${publicPath}`, 'success');
+    await navigator.clipboard.writeText(url);
+    showToast(`Đã sao chép URL: ${url}`, 'success');
   } catch (_) {
-    prompt('Sao chép đường dẫn ảnh:', publicPath);
+    prompt('Sao chép đường dẫn công khai:', url);
   }
 };
 
-window.setAsHeroPortrait = function setAsHeroPortrait(publicPath) {
-  if (!state.profileDoc?.hero) return;
-  state.profileDoc.hero.portraitImage = publicPath;
-  state.dirty.profile = true;
-  populateProfileForm();
-  updateCountsAndSyncPill();
-  showToast('Đã chọn làm Ảnh Chân dung Hero! Bấm "Lưu & Xuất bản" để áp dụng.', 'success');
+window.useAsHeroPortrait = async function useAsHeroPortrait(url) {
+  document.getElementById('prof-hero-portrait').value = url;
+  document.getElementById('prof-hero-portrait-preview').src = url;
+  await saveProfileToSupabase(true);
 };
 
-window.deleteMediaFile = async function deleteMediaFile(repoPath) {
-  if (!confirm(`Xóa vĩnh viễn tệp ảnh "${repoPath}" khỏi GitHub repository?`)) return;
+window.useAsHeroShowreel = async function useAsHeroShowreel(url) {
+  document.getElementById('prof-hero-showreel-url').value = url;
+  await saveProfileToSupabase(true);
+};
+
+window.deleteMediaAsset = async function deleteMediaAsset(assetId) {
+  const asset = state.mediaAssets.find((m) => m.id === assetId);
+  if (!asset) return;
+  if (
+    !confirm(
+      `Xóa vĩnh viễn tệp "${asset.file_name}" khỏi bucket Cloudflare R2 (hoayen-media) và bảng media_assets?`
+    )
+  ) {
+    return;
+  }
+
+  setSyncStatus('saving', 'Đang xóa tệp R2...');
   try {
-    const { owner, repo, branch } = state.auth;
-    const encodedPath = repoPath.split('/').map(encodeURIComponent).join('/');
-    const fileData = await ghGetFile(repoPath);
-    await ghFetch(`/repos/${owner}/${repo}/contents/${encodedPath}`, {
-      method: 'DELETE',
-      body: {
-        message: `Xóa ảnh: ${repoPath}`,
-        sha: fileData.sha,
-        branch
+    const accessToken = await getAccessTokenOrThrow();
+
+    if (asset.object_key && !asset.object_key.startsWith('legacy/')) {
+      const r2Res = await fetch('/api/r2-delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({ objectKey: asset.object_key })
+      });
+      if (!r2Res.ok) {
+        const errBody = await r2Res.json().catch(() => ({}));
+        console.warn('Cảnh báo khi xóa object trên R2:', errBody.error);
       }
-    });
-    state.mediaFiles = state.mediaFiles.filter((m) => m.path !== repoPath);
+    }
+
+    const { error } = await state.supabase.from('media_assets').delete().eq('id', asset.id);
+    if (error) throw error;
+
+    state.mediaAssets = state.mediaAssets.filter((m) => m.id !== assetId);
     renderMediaGrid();
-    updateCountsAndSyncPill();
-    loadRecentCommits();
-    showToast(`Đã xóa ảnh ${repoPath} trên GitHub!`, 'success');
+    updateSidebarBadges();
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+    showToast(`Đã xóa "${asset.file_name}" khỏi R2 & Supabase.`, 'success');
   } catch (err) {
-    showToast(`Không thể xóa ảnh: ${err.message}`, 'error');
+    setSyncStatus('error', 'Lỗi xóa tệp');
+    showToast(`Không thể xóa tệp: ${err.message}`, 'error');
   }
 };
-
-function resolveAdminPreviewUrl(url) {
-  if (!url) return '';
-  const clean = url.trim();
-  const normalizedRepoPath = clean.replace(/^\.?\//, '');
-  const found = state.mediaFiles.find(
-    (m) => m.publicPath === clean || m.path === normalizedRepoPath
-  );
-  if (found?.previewUrl) return found.previewUrl;
-  if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:')) {
-    return clean;
-  }
-  return clean.startsWith('/') ? clean : `/${clean}`;
-}
 
 // ============================================================================
-// THÔNG TIN CÁ NHÂN (content/profile.json)
+// 8. TAB 4: HỒ SƠ CÁ NHÂN & VIDEO SHOWREEL (public.site_profile)
 // ============================================================================
 function bindProfileEvents() {
   document.getElementById('prof-hero-portrait')?.addEventListener('input', (e) => {
     document.getElementById('prof-hero-portrait-preview').src =
-      resolveAdminPreviewUrl(e.target.value) || EMPTY_GIF;
+      resolvePreviewUrl(e.target.value) || EMPTY_GIF;
   });
 
   document.getElementById('prof-about-image')?.addEventListener('input', (e) => {
     document.getElementById('prof-about-image-preview').src =
-      resolveAdminPreviewUrl(e.target.value) || EMPTY_GIF;
+      resolvePreviewUrl(e.target.value) || EMPTY_GIF;
   });
 
   document.querySelectorAll('.quick-upload-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const inputId = btn.getAttribute('data-upload-target');
       const prevId = btn.getAttribute('data-preview-target');
-      triggerQuickSingleUpload((publicPath, previewUrl) => {
+      const acceptType = btn.getAttribute('data-upload-accept') || 'image';
+      triggerQuickSingleUpload(acceptType, (asset) => {
         const inp = document.getElementById(inputId);
         const prev = document.getElementById(prevId);
-        if (inp) inp.value = publicPath;
-        if (prev) prev.src = previewUrl;
-        syncProfileFormToState();
+        if (inp) inp.value = asset.public_url;
+        if (prev) prev.src = asset.public_url;
       });
     });
   });
@@ -1495,423 +2046,267 @@ function bindProfileEvents() {
     btn.addEventListener('click', () => {
       const inputId = btn.getAttribute('data-pick-target');
       const prevId = btn.getAttribute('data-preview-target');
-      openMediaPicker((publicPath, previewUrl) => {
+      const pickType = btn.getAttribute('data-pick-type') || 'image';
+      openMediaPicker(pickType, (asset) => {
         const inp = document.getElementById(inputId);
         const prev = document.getElementById(prevId);
-        if (inp) inp.value = publicPath;
-        if (prev) prev.src = previewUrl;
-        syncProfileFormToState();
+        if (inp) inp.value = asset.public_url;
+        if (prev) prev.src = asset.public_url;
       });
     });
   });
 
-  document.querySelectorAll('#tab-profile input, #tab-profile textarea').forEach((el) => {
-    el.addEventListener('change', () => syncProfileFormToState(false));
+  // Showreel video buttons
+  document.getElementById('upload-showreel-video-btn')?.addEventListener('click', () => {
+    triggerQuickSingleUpload('video', (asset) => {
+      document.getElementById('prof-hero-showreel-url').value = asset.public_url;
+      showToast('Đã gắn Video Showreel từ R2! Bấm "Lưu Hồ Sơ & Showreel" để xuất bản.', 'info');
+    });
   });
 
-  document.getElementById('apply-profile-btn')?.addEventListener('click', () => {
-    syncProfileFormToState(true);
+  document.getElementById('pick-showreel-video-btn')?.addEventListener('click', () => {
+    openMediaPicker('video', (asset) => {
+      document.getElementById('prof-hero-showreel-url').value = asset.public_url;
+    });
   });
+
+  document.getElementById('clear-showreel-btn')?.addEventListener('click', () => {
+    document.getElementById('prof-hero-showreel-url').value = '';
+  });
+
+  document
+    .getElementById('apply-profile-btn')
+    ?.addEventListener('click', () => saveProfileToSupabase(true));
+  document
+    .getElementById('save-profile-top-btn')
+    ?.addEventListener('click', () => saveProfileToSupabase(true));
 }
 
 function populateProfileForm() {
-  const p = state.profileDoc;
-  if (!p) return;
+  const row = state.profileRow;
+  if (!row) return;
 
-  document.getElementById('prof-hero-name').value = p.hero?.fullName || '';
-  document.getElementById('prof-hero-roles').value = (p.hero?.roles || []).join(', ');
-  document.getElementById('prof-hero-manifesto').value = p.hero?.manifesto || '';
-  document.getElementById('prof-hero-lead').value = p.hero?.lead || '';
-  document.getElementById('prof-hero-portrait').value = p.hero?.portraitImage || '';
+  const h = row.hero || {};
+  const ab = row.about || {};
+  const al = row.academic_leadership || {};
+  const c = row.contact || {};
+
+  document.getElementById('prof-hero-name').value = h.fullName || '';
+  document.getElementById('prof-hero-roles').value = (h.roles || []).join(', ');
+  document.getElementById('prof-hero-manifesto').value = h.manifesto || '';
+  document.getElementById('prof-hero-lead').value = h.lead || '';
+  document.getElementById('prof-hero-portrait').value = h.portraitImage || '';
   document.getElementById('prof-hero-portrait-preview').src =
-    resolveAdminPreviewUrl(p.hero?.portraitImage) || EMPTY_GIF;
-  document.getElementById('prof-hero-timecode').value = p.hero?.timecode || '';
-  document.getElementById('prof-hero-caption-title').value = p.hero?.captionTitle || '';
-  document.getElementById('prof-hero-caption-note').value = p.hero?.captionNote || '';
+    resolvePreviewUrl(h.portraitImage) || EMPTY_GIF;
 
-  document.getElementById('prof-about-image').value = p.about?.image || '';
+  document.getElementById('prof-hero-showreel-url').value = h.showreelVideoUrl || '';
+  document.getElementById('prof-hero-showreel-mode').value =
+    h.showreelBgEnabled === false ? 'off' : h.showreelBgMode || 'frame';
+  document.getElementById('prof-hero-showreel-title').value =
+    h.showreelTitle || 'Director’s Showreel — ThS. Trần Hoà Yên';
+
+  document.getElementById('prof-hero-timecode').value = h.timecode || '';
+  document.getElementById('prof-hero-caption-title').value = h.captionTitle || '';
+  document.getElementById('prof-hero-caption-note').value = h.captionNote || '';
+
+  document.getElementById('prof-about-image').value = ab.image || '';
   document.getElementById('prof-about-image-preview').src =
-    resolveAdminPreviewUrl(p.about?.image) || EMPTY_GIF;
-  document.getElementById('prof-about-badge').value = p.about?.imageBadge || '';
-  document.getElementById('prof-about-note').value = p.about?.imageNote || '';
-  document.getElementById('prof-about-lead').value = p.about?.bioLead || '';
-  document.getElementById('prof-about-secondary').value = p.about?.bioSecondary || '';
+    resolvePreviewUrl(ab.image) || EMPTY_GIF;
+  document.getElementById('prof-about-badge').value = ab.imageBadge || '';
+  document.getElementById('prof-about-note').value = ab.imageNote || '';
+  document.getElementById('prof-about-lead').value = ab.bioLead || '';
+  document.getElementById('prof-about-secondary').value = ab.bioSecondary || '';
 
-  document.getElementById('prof-acad-main').value =
-    p.academicLeadership?.academic?.institutionMain || '';
-  document.getElementById('prof-acad-sub').value =
-    p.academicLeadership?.academic?.institutionSub || '';
-  document.getElementById('prof-lead-main').value =
-    p.academicLeadership?.leadership?.orgMain || '';
-  document.getElementById('prof-lead-sub').value =
-    p.academicLeadership?.leadership?.orgSub || '';
+  document.getElementById('prof-acad-main').value = al.academic?.institutionMain || '';
+  document.getElementById('prof-acad-sub').value = al.academic?.institutionSub || '';
+  document.getElementById('prof-lead-main').value = al.leadership?.orgMain || '';
+  document.getElementById('prof-lead-sub').value = al.leadership?.orgSub || '';
 
-  document.getElementById('prof-contact-email').value = p.contact?.email || '';
-  document.getElementById('prof-contact-location').value = p.contact?.location || '';
-  document.getElementById('prof-contact-tags').value = (p.contact?.collaborationTags || []).join(', ');
+  document.getElementById('prof-contact-email').value = c.email || '';
+  document.getElementById('prof-contact-location').value = c.location || '';
+  document.getElementById('prof-contact-tags').value = (c.collaborationTags || []).join(', ');
 }
 
-function syncProfileFormToState(notify = false) {
-  const p = state.profileDoc;
-  if (!p) return;
+async function saveProfileToSupabase(notify = true) {
+  if (!state.supabase) return;
 
-  p.hero = p.hero || {};
-  p.hero.fullName = document.getElementById('prof-hero-name').value.trim();
-  if (p.siteMeta) p.siteMeta.brandName = p.hero.fullName;
-  p.hero.roles = document
-    .getElementById('prof-hero-roles')
-    .value.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  p.hero.manifesto = document.getElementById('prof-hero-manifesto').value.trim();
-  p.hero.lead = document.getElementById('prof-hero-lead').value.trim();
-  p.hero.portraitImage = document.getElementById('prof-hero-portrait').value.trim();
-  p.hero.timecode = document.getElementById('prof-hero-timecode').value.trim();
-  p.hero.captionTitle = document.getElementById('prof-hero-caption-title').value.trim();
-  p.hero.captionNote = document.getElementById('prof-hero-caption-note').value.trim();
+  setSyncStatus('saving', 'Đang lưu Hồ sơ...');
+  const row = state.profileRow || { id: 'main' };
 
-  p.about = p.about || {};
-  p.about.image = document.getElementById('prof-about-image').value.trim();
-  p.about.imageBadge = document.getElementById('prof-about-badge').value.trim();
-  p.about.imageNote = document.getElementById('prof-about-note').value.trim();
-  p.about.bioLead = document.getElementById('prof-about-lead').value.trim();
-  p.about.bioSecondary = document.getElementById('prof-about-secondary').value.trim();
+  const fullName = document.getElementById('prof-hero-name').value.trim();
+  const siteMeta = { ...(row.site_meta || {}) };
+  if (fullName) siteMeta.brandName = fullName;
 
-  if (p.academicLeadership?.academic) {
-    p.academicLeadership.academic.institutionMain = document
-      .getElementById('prof-acad-main')
-      .value.trim();
-    p.academicLeadership.academic.institutionSub = document
-      .getElementById('prof-acad-sub')
-      .value.trim();
-  }
-  if (p.academicLeadership?.leadership) {
-    p.academicLeadership.leadership.orgMain = document
-      .getElementById('prof-lead-main')
-      .value.trim();
-    p.academicLeadership.leadership.orgSub = document
-      .getElementById('prof-lead-sub')
-      .value.trim();
-  }
+  const showreelMode = document.getElementById('prof-hero-showreel-mode').value || 'frame';
 
-  p.contact = p.contact || {};
-  p.contact.email = document.getElementById('prof-contact-email').value.trim();
-  p.contact.location = document.getElementById('prof-contact-location').value.trim();
-  p.contact.collaborationTags = document
-    .getElementById('prof-contact-tags')
-    .value.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const hero = {
+    ...(row.hero || {}),
+    fullName,
+    roles: document
+      .getElementById('prof-hero-roles')
+      .value.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    manifesto: document.getElementById('prof-hero-manifesto').value.trim(),
+    lead: document.getElementById('prof-hero-lead').value.trim(),
+    portraitImage: document.getElementById('prof-hero-portrait').value.trim(),
+    showreelVideoUrl: document.getElementById('prof-hero-showreel-url').value.trim(),
+    showreelBgMode: showreelMode,
+    showreelBgEnabled: showreelMode !== 'off',
+    showreelTitle:
+      document.getElementById('prof-hero-showreel-title').value.trim() ||
+      'Director’s Showreel — ThS. Trần Hoà Yên',
+    timecode: document.getElementById('prof-hero-timecode').value.trim(),
+    captionTitle: document.getElementById('prof-hero-caption-title').value.trim(),
+    captionNote: document.getElementById('prof-hero-caption-note').value.trim()
+  };
 
-  state.dirty.profile = true;
-  updateCountsAndSyncPill();
-  if (notify) {
-    showToast('Đã ghi nhận thay đổi Thông tin Cá nhân! Bấm "Lưu & Xuất bản" để đẩy lên GitHub.', 'success');
-  }
-}
+  const about = {
+    ...(row.about || {}),
+    image: document.getElementById('prof-about-image').value.trim(),
+    imageBadge: document.getElementById('prof-about-badge').value.trim(),
+    imageNote: document.getElementById('prof-about-note').value.trim(),
+    bioLead: document.getElementById('prof-about-lead').value.trim(),
+    bioSecondary: document.getElementById('prof-about-secondary').value.trim()
+  };
 
-// ============================================================================
-// NÚT "LƯU & XUẤT BẢN" (PUBLISH ENGINE — TƯƠNG THÍCH 100% FINE-GRAINED PAT)
-// ============================================================================
-function bindPublishEvents() {
-  document.getElementById('publish-btn')?.addEventListener('click', openPublishModal);
-  document.getElementById('close-publish-modal-btn')?.addEventListener('click', closePublishModal);
-  document.getElementById('cancel-publish-btn')?.addEventListener('click', closePublishModal);
-  document.getElementById('confirm-publish-btn')?.addEventListener('click', executePublish);
-}
+  const academicLeadership = JSON.parse(JSON.stringify(row.academic_leadership || {}));
+  academicLeadership.academic = academicLeadership.academic || {};
+  academicLeadership.academic.institutionMain = document
+    .getElementById('prof-acad-main')
+    .value.trim();
+  academicLeadership.academic.institutionSub = document
+    .getElementById('prof-acad-sub')
+    .value.trim();
 
-function openPublishModal() {
-  if (state.activeTab === 'profile') {
-    syncProfileFormToState(false);
-  }
+  academicLeadership.leadership = academicLeadership.leadership || {};
+  academicLeadership.leadership.orgMain = document.getElementById('prof-lead-main').value.trim();
+  academicLeadership.leadership.orgSub = document.getElementById('prof-lead-sub').value.trim();
 
-  const summaryEl = document.getElementById('publish-changes-summary');
-  const changes = describePendingChanges();
+  const contact = {
+    ...(row.contact || {}),
+    email: document.getElementById('prof-contact-email').value.trim(),
+    location: document.getElementById('prof-contact-location').value.trim(),
+    collaborationTags: document
+      .getElementById('prof-contact-tags')
+      .value.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  };
 
-  if (summaryEl) {
-    if (state.needsBootstrap) {
-      summaryEl.innerHTML = `<li class="flex items-start gap-2"><i class="fa-solid fa-rocket text-gold mt-0.5 text-[11px]"></i><span>Khởi tạo &amp; đồng bộ toàn bộ mã nguồn website + <code>content/*.json</code> lên GitHub</span></li>`;
-    } else if (!changes.length) {
-      summaryEl.innerHTML = `<li class="text-[#8E96A8]">Không có thay đổi mới nào chờ lưu — Bạn vẫn có thể bấm "Lưu &amp; Xuất Bản Ngay" để đồng bộ lại 3 tệp <code>content/*.json</code> lên GitHub.</li>`;
-    } else {
-      summaryEl.innerHTML = changes
-        .map(
-          (line) =>
-            `<li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-gold mt-0.5 text-[11px]"></i><span>${escapeHtml(line)}</span></li>`
-        )
-        .join('');
-    }
-  }
-
-  document.getElementById('publish-progress-box')?.classList.add('hidden');
-  document.getElementById('publish-modal').classList.remove('hidden');
-}
-
-function closePublishModal() {
-  document.getElementById('publish-modal').classList.add('hidden');
-}
-
-/**
- * Commits map of (repoPath -> base64Content) to GitHub.
- * Tries single-commit Git Data API first; automatically falls back to Contents API PUT
- * so Fine-grained PATs with `Contents: Read and write` ALWAYS succeed (even on 0-commit repos).
- */
-async function commitFilesToGitHub(filesMap, commitMsg, onProgress) {
-  const { owner, repo, branch } = state.auth;
+  const payload = {
+    id: 'main',
+    site_meta: siteMeta,
+    hero,
+    about,
+    academic_leadership: academicLeadership,
+    contact,
+    portfolio_header: row.portfolio_header || {},
+    posts_header: row.posts_header || {}
+  };
 
   try {
-    const ref = await ghFetch(`/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
-    const headSha = ref.object.sha;
-    const headCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits/${headSha}`);
+    const { data, error } = await state.supabase
+      .from('site_profile')
+      .upsert(payload, { onConflict: 'id' })
+      .select('*')
+      .single();
+    if (error) throw error;
 
-    const treeEntries = [];
-    let i = 0;
-    for (const [path, b64] of filesMap.entries()) {
-      i++;
-      if (onProgress) onProgress(`Đang đóng gói tệp (${i}/${filesMap.size}): ${path}...`);
-      const blob = await ghFetch(`/repos/${owner}/${repo}/git/blobs`, {
-        method: 'POST',
-        body: { content: b64, encoding: 'base64' }
-      });
-      treeEntries.push({ path, mode: '100644', type: 'blob', sha: blob.sha });
+    state.profileRow = data;
+    setSyncStatus('synced', 'Đồng bộ trực tiếp Supabase');
+    if (notify) {
+      showToast('Đã lưu Hồ sơ Cá nhân & cấu hình Showreel lên Supabase!', 'success');
     }
-
-    if (onProgress) onProgress('Đang tạo bản ghi Commit trên GitHub...');
-    const newTree = await ghFetch(`/repos/${owner}/${repo}/git/trees`, {
-      method: 'POST',
-      body: { base_tree: headCommit.tree.sha, tree: treeEntries }
-    });
-
-    const newCommit = await ghFetch(`/repos/${owner}/${repo}/git/commits`, {
-      method: 'POST',
-      body: { message: commitMsg, tree: newTree.sha, parents: [headSha] }
-    });
-
-    await ghFetch(`/repos/${owner}/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
-      method: 'PATCH',
-      body: { sha: newCommit.sha, force: false }
-    });
-
-    return newCommit.sha;
-  } catch (_) {
-    // Fallback to sequential Contents API PUT (100% compatible with empty 0-commit repos & Fine-grained PATs)
-    let lastSha = '';
-    let i = 0;
-    for (const [path, b64] of filesMap.entries()) {
-      i++;
-      if (onProgress) onProgress(`Đang ghi tệp (${i}/${filesMap.size}): ${path}...`);
-      const res = await ghPutFileBase64(path, b64, commitMsg);
-      lastSha = res?.commit?.sha || lastSha;
-    }
-    return lastSha;
-  }
-}
-
-async function executePublish() {
-  if (state.needsBootstrap) {
-    closePublishModal();
-    await bootstrapEntireWebsiteToGitHub();
-    return;
-  }
-
-  const confirmBtn = document.getElementById('confirm-publish-btn');
-  const progressBox = document.getElementById('publish-progress-box');
-  const progressText = document.getElementById('publish-progress-text');
-  const commitMsg =
-    document.getElementById('publish-commit-msg')?.value.trim() ||
-    'Cập nhật nội dung website từ trang Quản trị (/admin)';
-
-  confirmBtn.disabled = true;
-  progressBox?.classList.remove('hidden');
-
-  try {
-    const filesToWrite = new Map();
-    const forceAll = countPendingChanges() === 0;
-
-    if (state.dirty.projects || forceAll) {
-      filesToWrite.set(
-        'content/projects.json',
-        utf8ToBase64(JSON.stringify(state.projectsDoc, null, 2) + '\n')
-      );
-    }
-    if (state.dirty.posts || forceAll) {
-      filesToWrite.set(
-        'content/posts.json',
-        utf8ToBase64(JSON.stringify(state.postsDoc, null, 2) + '\n')
-      );
-    }
-    if (state.dirty.profile || forceAll) {
-      filesToWrite.set(
-        'content/profile.json',
-        utf8ToBase64(JSON.stringify(state.profileDoc, null, 2) + '\n')
-      );
-    }
-
-    const commitSha = await commitFilesToGitHub(filesToWrite, commitMsg, (msg) => {
-      if (progressText) progressText.textContent = msg;
-    });
-
-    const hookUrl = localStorage.getItem(STORAGE_DEPLOY_HOOK);
-    if (hookUrl) {
-      fetch(hookUrl, { method: 'POST' }).catch(() => {});
-    }
-
-    resetDirtyTracking();
-    loadRecentCommits();
-    closePublishModal();
-
-    showToast(
-      `Đã xuất bản lên GitHub thành công${
-        commitSha ? ` (${commitSha.slice(0, 7)})` : ''
-      }! Vercel đang tự động cập nhật website.`,
-      'success'
-    );
   } catch (err) {
-    showToast(`Lỗi khi xuất bản lên GitHub: ${err.message}`, 'error');
-  } finally {
-    confirmBtn.disabled = false;
-    progressBox?.classList.add('hidden');
+    setSyncStatus('error', 'Lỗi lưu Hồ sơ');
+    showToast(`Không thể lưu Hồ sơ: ${err.message}`, 'error');
   }
 }
 
 // ============================================================================
-// ĐỒNG BỘ TOÀN BỘ MÃ NGUỒN WEBSITE LÊN KHO GITHUB MỚI
-// ============================================================================
-async function bootstrapEntireWebsiteToGitHub() {
-  const btn = document.getElementById('bootstrap-repo-btn');
-  const syncBtn = document.getElementById('manual-sync-all-btn');
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Đang đẩy mã nguồn...`;
-  }
-  if (syncBtn) syncBtn.disabled = true;
-
-  try {
-    showToast('Đang đồng bộ toàn bộ mã nguồn website và content/*.json lên GitHub...', 'info');
-    const filesToPush = new Map();
-
-    for (const relPath of SITE_CORE_FILES) {
-      const res = await fetch(`/${relPath}?t=${Date.now()}`, { cache: 'no-store' });
-      if (res.ok) {
-        const buf = await res.arrayBuffer();
-        filesToPush.set(relPath, bytesToBase64(new Uint8Array(buf)));
-      }
-    }
-
-    filesToPush.set(
-      'content/projects.json',
-      utf8ToBase64(JSON.stringify(state.projectsDoc, null, 2) + '\n')
-    );
-    filesToPush.set(
-      'content/posts.json',
-      utf8ToBase64(JSON.stringify(state.postsDoc, null, 2) + '\n')
-    );
-    filesToPush.set(
-      'content/profile.json',
-      utf8ToBase64(JSON.stringify(state.profileDoc, null, 2) + '\n')
-    );
-    filesToPush.set(
-      'public/images/uploads/index.json',
-      utf8ToBase64(
-        JSON.stringify(
-          {
-            directory: 'public/images/uploads',
-            updatedAt: new Date().toISOString(),
-            files: state.mediaFiles.map((m) => ({ name: m.name, path: m.publicPath, size: m.size || 0 }))
-          },
-          null,
-          2
-        ) + '\n'
-      )
-    );
-
-    await commitFilesToGitHub(
-      filesToPush,
-      'Đồng bộ toàn bộ mã nguồn Portfolio & Git-backed Static CMS (/admin)'
-    );
-
-    state.needsBootstrap = false;
-    document.getElementById('bootstrap-banner')?.classList.add('hidden');
-    resetDirtyTracking();
-    await loadMediaLibrary();
-    loadRecentCommits();
-
-    showToast(
-      `Đã đồng bộ toàn bộ website lên ${state.auth.owner}/${state.auth.repo} thành công!`,
-      'success'
-    );
-  } catch (err) {
-    showToast(`Lỗi đồng bộ lên GitHub: ${err.message}`, 'error');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `<i class="fa-solid fa-rocket mr-1.5"></i>Khởi tạo mã nguồn lên GitHub`;
-    }
-    if (syncBtn) syncBtn.disabled = false;
-  }
-}
-
-// ============================================================================
-// CẤU HÌNH BỔ TRỢ & LỊCH SỬ COMMIT
+// 9. TAB 5: SETTINGS, JSON BACKUP & CHANGE ADMIN PASSWORD
 // ============================================================================
 function bindSettingsEvents() {
-  document.getElementById('save-deploy-hook-btn')?.addEventListener('click', () => {
-    const val = document.getElementById('settings-deploy-hook')?.value.trim() || '';
-    if (val) localStorage.setItem(STORAGE_DEPLOY_HOOK, val);
-    else localStorage.removeItem(STORAGE_DEPLOY_HOOK);
-    showToast('Đã lưu cấu hình Vercel Deploy Hook!', 'success');
-  });
+  document
+    .getElementById('manual-import-legacy-btn')
+    ?.addEventListener('click', () => importLegacyContentToSupabase(true));
 
-  document.getElementById('manual-sync-all-btn')?.addEventListener('click', async () => {
-    if (!confirm('Đồng bộ toàn bộ tệp giao diện hiện tại và content/*.json lên GitHub repository?')) return;
-    await bootstrapEntireWebsiteToGitHub();
-  });
+  document.getElementById('export-backup-btn')?.addEventListener('click', exportSupabaseBackupJson);
 
-  document.getElementById('refresh-commits-btn')?.addEventListener('click', loadRecentCommits);
-}
+  document.getElementById('change-password-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p1 = document.getElementById('new-admin-password').value;
+    const p2 = document.getElementById('confirm-admin-password').value;
 
-async function loadRecentCommits() {
-  const listEl = document.getElementById('commits-history-list');
-  if (!listEl || !state.auth) return;
-
-  try {
-    const { owner, repo, branch } = state.auth;
-    const commits = await ghFetch(
-      `/repos/${owner}/${repo}/commits?sha=${encodeURIComponent(branch)}&per_page=8`
-    );
-    if (!Array.isArray(commits) || !commits.length) {
-      listEl.innerHTML = `<p class="text-[#7C8496]">Chưa có commit nào trên nhánh ${escapeHtml(branch)}.</p>`;
+    if (!p1 || p1.length < 6) {
+      showToast('Mật khẩu mới cần có ít nhất 6 ký tự.', 'error');
+      return;
+    }
+    if (p1 !== p2) {
+      showToast('Mật khẩu xác nhận không trùng khớp.', 'error');
       return;
     }
 
-    listEl.innerHTML = commits
-      .map((c) => {
-        const sha = (c.sha || '').slice(0, 7);
-        const msg = c.commit?.message?.split('\n')[0] || '';
-        const dateStr = c.commit?.author?.date
-          ? new Date(c.commit.author.date).toLocaleString('vi-VN')
-          : '';
-        return `
-        <div class="p-3 rounded-xl bg-obsidian border border-white/[0.06] flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-xs font-semibold text-ivory truncate">${escapeHtml(msg)}</p>
-            <p class="text-[11px] text-[#7C8496] mt-0.5">${escapeHtml(dateStr)}</p>
-          </div>
-          <a href="${escapeHtml(c.html_url || '#')}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-gold/10 border border-gold/30 text-[11px] font-mono text-gold-light hover:bg-gold hover:text-obsidian shrink-0">
-            ${escapeHtml(sha)}
-          </a>
-        </div>
-      `;
-      })
-      .join('');
-  } catch (_) {
-    listEl.innerHTML = `<p class="text-[#7C8496]">Kho lưu trữ mới chưa có lịch sử commit.</p>`;
-  }
+    try {
+      const { error } = await state.supabase.auth.updateUser({ password: p1 });
+      if (error) throw error;
+      e.target.reset();
+      showToast('Đã cập nhật mật khẩu tài khoản quản trị thành công!', 'success');
+    } catch (err) {
+      showToast(`Không thể đổi mật khẩu: ${err.message}`, 'error');
+    }
+  });
+}
+
+function exportSupabaseBackupJson() {
+  const backup = {
+    exportedAt: new Date().toISOString(),
+    site_profile: state.profileRow,
+    project_categories: state.categories,
+    projects: state.projects,
+    posts: state.posts,
+    media_assets: state.mediaAssets
+  };
+
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `tran-hoa-yen-portfolio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Đã tải tệp sao lưu toàn bộ dữ liệu Supabase!', 'success');
 }
 
 // ============================================================================
 // UTILITIES
 // ============================================================================
+function resolvePreviewUrl(url) {
+  if (!url) return '';
+  const clean = String(url).trim();
+  if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:')) {
+    return clean;
+  }
+  return clean.startsWith('/') ? clean : `/${clean}`;
+}
+
+function formatFileSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} B`;
+}
+
+function formatDuration(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return '';
+  const total = Math.round(sec);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 function slugifyVietnamese(str) {
   if (!str) return '';
   return str
@@ -1938,10 +2333,16 @@ function renderPreviewMarkdown(md) {
   const inline = (t) => {
     let h = escapeHtml(t);
     h = h.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
-      const resolved = escapeHtml(resolveAdminPreviewUrl(src));
-      return `<img src="${resolved}" alt="${alt}" />`;
+      const resolved = resolvePreviewUrl(src);
+      if (/\.(mp4|webm|mov)(\?|$)/i.test(resolved)) {
+        return `<video src="${escapeHtml(resolved)}" controls playsinline preload="metadata"></video>`;
+      }
+      return `<img src="${escapeHtml(resolved)}" alt="${alt}" />`;
     });
-    h = h.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-gold underline">$1</a>');
+    h = h.replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      '<a href="$2" target="_blank" class="text-gold underline">$1</a>'
+    );
     h = h.replace(/`([^`]+)`/g, '<code>$1</code>');
     h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     h = h.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
@@ -2039,7 +2440,7 @@ function showToast(message, type = 'info') {
     el.style.opacity = '0';
     el.style.transition = 'opacity 0.25s ease';
     setTimeout(() => el.remove(), 260);
-  }, 4500);
+  }, 4800);
 }
 
 function setText(id, val) {

@@ -1,10 +1,15 @@
+# Dependencies (installed automatically during Vercel build)
+node_modules
+node_modules/
+
 # macOS & Office temporary files
 .DS_Store
 ~$*
 *.docx
 *.heic
+*.pdf
 
-# Raw local archive folders (not needed for static web deploy)
+# Raw local archive folders (not needed for web deploy)
 /deploy-ready
 /deploy-ready/
 /images
