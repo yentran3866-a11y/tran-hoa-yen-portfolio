@@ -31,7 +31,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   initModalEvents();
   initPostModalEvents();
   initShowreelModalEvents();
-  initContactForm();
   initCopyEmailButton();
 
   await loadCmsContent();
@@ -413,7 +412,10 @@ function hydrateProfile(profile) {
         emailLink.textContent = DIRECTOR_EMAIL;
         emailLink.href = `mailto:${DIRECTOR_EMAIL}`;
       }
-      setText('cms-contact-form-email', DIRECTOR_EMAIL);
+      const mailtoBtn = document.getElementById('cms-contact-mailto-btn');
+      if (mailtoBtn) {
+        mailtoBtn.href = `mailto:${DIRECTOR_EMAIL}`;
+      }
       const footerEmail = document.getElementById('cms-footer-email');
       if (footerEmail) {
         footerEmail.textContent = DIRECTOR_EMAIL;
@@ -431,17 +433,8 @@ function hydrateProfile(profile) {
         tagsEl.innerHTML = c.collaborationTags
           .map(
             (t) =>
-              `<span class="px-3 py-1.5 rounded-lg bg-slateDark border border-white/[0.08] text-xs text-[#D5DAE4]">${escapeHtml(t)}</span>`
+              `<span class="px-4 py-2.5 rounded-xl bg-[#12161F] border border-gold/20 text-xs sm:text-[13px] font-medium text-[#E2E6EE] text-center">${escapeHtml(t)}</span>`
           )
-          .join('');
-      }
-    }
-
-    if (Array.isArray(c.subjects) && c.subjects.length) {
-      const subjectSel = document.getElementById('contact-subject');
-      if (subjectSel) {
-        subjectSel.innerHTML = c.subjects
-          .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
           .join('');
       }
     }
@@ -1023,30 +1016,9 @@ window.navigateModalProject = function navigateModalProject(direction) {
 };
 
 window.inquireSimilarProject = function inquireSimilarProject() {
-  const project = PORTFOLIO_DATA.find((p) => Number(p.id) === Number(currentModalProjectId));
   window.closeProjectModal();
 
   const contactSection = document.getElementById('contact');
-  const messageInput = document.getElementById('contact-message');
-  const subjectSelect = document.getElementById('contact-subject');
-
-  if (project && subjectSelect) {
-    if (project.category === 'mv-phim-doanh-nghiep') {
-      subjectSelect.value = 'Sản xuất MV & Phim Tài liệu Doanh nghiệp';
-    } else if (
-      project.category === 'cau-truyen-hinh' ||
-      project.category === 'truyen-hinh-cong-dong'
-    ) {
-      subjectSelect.value = 'Đạo diễn Sân khấu & Truyền hình Trực tiếp';
-    } else {
-      subjectSelect.value = 'Tổng Đạo diễn Lễ hội & Giám đốc Sự kiện';
-    }
-  }
-
-  if (project && messageInput && !messageInput.value.trim()) {
-    messageInput.value = `Kính gửi ThS. Đạo diễn Trần Hoà Yên,\nĐơn vị chúng tôi rất ấn tượng với tác phẩm "${project.title}" (${project.role}) và mong muốn kết nối trao đổi hợp tác dự án sắp tới.`;
-  }
-
   if (contactSection) {
     setTimeout(() => {
       contactSection.scrollIntoView({ behavior: 'smooth' });
@@ -1519,94 +1491,8 @@ function initScrollReveal() {
 }
 
 // ============================================================================
-// 7. CONTACT FORM & DIRECT EMAIL INTEGRATION
+// 7. DIRECT EMAIL COPY INTEGRATION
 // ============================================================================
-function initContactForm() {
-  const form = document.getElementById('contact-form');
-  const successBox = document.getElementById('contact-success');
-  const errorBox = document.getElementById('contact-error');
-  const submitBtn = document.getElementById('contact-submit-btn');
-  const resetBtn = document.getElementById('contact-reset-btn');
-  const mailtoDirectLink = document.getElementById('contact-mailto-fallback');
-  const summaryName = document.getElementById('success-sender-name');
-  const summaryTopic = document.getElementById('success-topic');
-
-  if (!form) return;
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-
-    const name = document.getElementById('contact-name')?.value.trim() || '';
-    const email = document.getElementById('contact-email')?.value.trim() || '';
-    const phone = document.getElementById('contact-phone')?.value.trim() || '';
-    const subject = document.getElementById('contact-subject')?.value.trim() || 'Liên hệ hợp tác';
-    const message = document.getElementById('contact-message')?.value.trim() || '';
-
-    if (!name || !email || !message) {
-      showFormError(errorBox, 'Vui lòng điền đầy đủ Họ tên / Đơn vị, Email và Nội dung trao đổi.');
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      showFormError(errorBox, 'Địa chỉ Email chưa hợp lệ. Vui lòng kiểm tra lại.');
-      return;
-    }
-
-    if (errorBox) errorBox.classList.add('hidden');
-
-    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i><span>Đang ghi nhận thông tin...</span>`;
-    }
-
-    setTimeout(() => {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalBtnHtml;
-      }
-
-      if (summaryName) summaryName.textContent = name;
-      if (summaryTopic) summaryTopic.textContent = subject;
-
-      if (mailtoDirectLink) {
-        const mailSubject = encodeURIComponent(`[Portfolio Hợp Tác] ${subject} — ${name}`);
-        const mailBody = encodeURIComponent(
-          `Kính gửi ThS. Đạo diễn Trần Hoà Yên,\n\n` +
-            `Họ và tên / Đơn vị: ${name}\n` +
-            `Email liên hệ: ${email}\n` +
-            `Số điện thoại: ${phone || 'Chưa cung cấp'}\n` +
-            `Hạng mục hợp tác: ${subject}\n\n` +
-            `Nội dung chi tiết:\n${message}\n\n` +
-            `Trân trọng,`
-        );
-        mailtoDirectLink.href = `mailto:${DIRECTOR_EMAIL}?subject=${mailSubject}&body=${mailBody}`;
-      }
-
-      form.classList.add('hidden');
-      if (successBox) {
-        successBox.classList.remove('hidden');
-        successBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-    }, 550);
-  });
-
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      form.reset();
-      if (successBox) successBox.classList.add('hidden');
-      form.classList.remove('hidden');
-    });
-  }
-}
-
-function showFormError(errorBox, msg) {
-  if (!errorBox) return;
-  errorBox.textContent = msg;
-  errorBox.classList.remove('hidden');
-}
-
 function initCopyEmailButton() {
   const copyBtn = document.getElementById('copy-email-btn');
   const copyLabel = document.getElementById('copy-email-label');

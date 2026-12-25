@@ -70,7 +70,7 @@
   </script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="./css/style.css?v=20261225d" />
+  <link rel="stylesheet" href="./css/style.css?v=20261225e" />
 
   <!-- Structured Data (JSON-LD) -->
   <script type="application/ld+json">
@@ -872,11 +872,11 @@
 
       <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-        <!-- Section Header -->
-        <div class="max-w-3xl mb-14 reveal">
-          <div class="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.24em] text-gold">
+        <!-- Centered Section Header -->
+        <div class="text-center max-w-2xl mx-auto mb-12 sm:mb-14 reveal">
+          <div class="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.24em] text-gold">
             <span>05</span>
-            <span class="w-10 h-[1px] bg-gold/60"></span>
+            <span class="w-8 h-[1px] bg-gold/60"></span>
             <span>Contact &amp; Collaboration</span>
           </div>
           <h2 id="cms-contact-title" class="font-editorial text-3xl sm:text-4xl lg:text-5xl font-bold text-ivory mt-3">
@@ -885,217 +885,99 @@
           <p id="cms-contact-subtitle" class="text-sm sm:text-base text-[#B2B8C6] mt-3 leading-relaxed">
             Sẵn sàng đồng hành cùng các đài truyền hình, cơ quan ban ngành, tập đoàn doanh nghiệp và các trường đại học trong những dự án nghệ thuật, sự kiện và đào tạo chuyên sâu.
           </p>
+          <div class="gold-divider w-36 mx-auto mt-6"></div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <!-- Single Centered Editorial Contact Frame (max-width 820px) -->
+        <div class="max-w-[820px] mx-auto reveal reveal-delay-1">
+          <div class="relative rounded-3xl bg-obsidian p-6 sm:p-10 lg:p-11 border border-gold/30 shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden">
+            <div class="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-gold to-transparent"></div>
 
-          <!-- Left Column: Direct Contact Card -->
-          <div class="lg:col-span-5 min-w-0 space-y-6 reveal">
-            <div class="rounded-3xl bg-obsidian p-7 sm:p-8 border border-gold/30 shadow-[0_20px_50px_rgba(0,0,0,0.65)] space-y-6">
-              <div>
-                <span class="text-xs font-bold uppercase tracking-[0.2em] text-gold">Thông Tin Liên Hệ Trực Tiếp</span>
-                <h3 id="cms-contact-card-name" class="font-editorial text-2xl font-bold text-ivory mt-1.5">
-                  ThS. Trần Hoà Yên
-                </h3>
-                <p id="cms-contact-card-roles" class="text-xs sm:text-sm text-[#A6ADBB] mt-1">
-                  Đạo diễn Sân khấu - Truyền hình | Giảng viên Đại học | Giám đốc Sự kiện
-                </p>
-              </div>
+            <!-- Top Identity Header -->
+            <div class="text-center">
+              <span class="inline-block text-xs font-bold uppercase tracking-[0.22em] text-gold">
+                Thông Tin Liên Hệ Trực Tiếp
+              </span>
+              <h3 id="cms-contact-card-name" class="font-editorial text-2xl sm:text-3xl font-bold text-ivory mt-2">
+                ThS. Trần Hoà Yên
+              </h3>
+              <p id="cms-contact-card-roles" class="text-xs sm:text-sm text-[#B2B8C6] mt-1.5 leading-relaxed">
+                Đạo diễn Sân khấu - Truyền hình | Giảng viên Đại học | Giám đốc Sự kiện
+              </p>
+            </div>
 
-              <div class="gold-divider-left"></div>
+            <div class="gold-divider my-7"></div>
 
-              <!-- Email Item -->
-              <div class="flex items-start gap-4">
-                <div class="w-11 h-11 rounded-xl bg-slateDark border border-gold/35 flex items-center justify-center text-gold shrink-0">
+            <!-- Middle 2-Column Grid on Desktop / 1-Column Stack on Mobile -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
+
+              <!-- Column 1: Email Item -->
+              <div class="rounded-2xl bg-[#12161F]/90 border border-white/[0.07] hover:border-gold/35 transition-colors p-5 sm:p-6 flex items-start gap-4">
+                <div class="w-11 h-11 rounded-xl bg-obsidian border border-gold/35 flex items-center justify-center text-gold shrink-0">
                   <i class="fa-regular fa-envelope text-base" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="text-xs uppercase tracking-wider text-[#8E96A8] font-medium">Email làm việc</p>
-                  <a id="cms-contact-email-link" href="mailto:yentran.3866@gmail.com" class="block text-sm sm:text-base font-semibold text-ivory hover:text-gold-light transition-colors break-all mt-0.5">
+                  <p class="text-xs uppercase tracking-[0.12em] text-gold-light font-semibold">Email làm việc</p>
+                  <a
+                    id="cms-contact-email-link"
+                    href="mailto:yentran.3866@gmail.com"
+                    class="inline-block text-sm sm:text-base font-semibold text-ivory hover:text-gold-light transition-colors break-all mt-1"
+                  >
                     yentran.3866@gmail.com
                   </a>
-                  <button
-                    id="copy-email-btn"
-                    type="button"
-                    class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-slateDark border border-white/15 text-[#C8CDD8] hover:border-gold/50 hover:text-gold-light transition-all cursor-pointer"
-                  >
-                    <i class="fa-regular fa-copy text-[10px]" aria-hidden="true"></i>
-                    <span id="copy-email-label">Sao chép</span>
-                  </button>
+                  <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      id="copy-email-btn"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-medium bg-obsidian border border-white/15 text-[#D5DAE4] hover:border-gold/60 hover:text-gold-light transition-all cursor-pointer"
+                    >
+                      <i class="fa-regular fa-copy text-[10px]" aria-hidden="true"></i>
+                      <span id="copy-email-label">Sao chép</span>
+                    </button>
+                    <a
+                      id="cms-contact-mailto-btn"
+                      href="mailto:yentran.3866@gmail.com"
+                      class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-gold/15 border border-gold/40 text-gold-light hover:bg-gold hover:text-obsidian transition-all"
+                    >
+                      <i class="fa-regular fa-paper-plane text-[10px]" aria-hidden="true"></i>
+                      <span>Gửi Email</span>
+                    </a>
+                  </div>
                 </div>
               </div>
 
-              <!-- Location Item -->
-              <div class="flex items-start gap-4">
-                <div class="w-11 h-11 rounded-xl bg-slateDark border border-gold/35 flex items-center justify-center text-gold shrink-0">
+              <!-- Column 2: Location Item -->
+              <div class="rounded-2xl bg-[#12161F]/90 border border-white/[0.07] hover:border-gold/35 transition-colors p-5 sm:p-6 flex items-start gap-4">
+                <div class="w-11 h-11 rounded-xl bg-obsidian border border-gold/35 flex items-center justify-center text-gold shrink-0">
                   <i class="fa-solid fa-location-dot text-base" aria-hidden="true"></i>
                 </div>
-                <div>
-                  <p class="text-xs uppercase tracking-wider text-[#8E96A8] font-medium">Khu vực công tác</p>
-                  <p id="cms-contact-location" class="text-sm sm:text-base font-semibold text-ivory mt-0.5">
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs uppercase tracking-[0.12em] text-gold-light font-semibold">Khu vực công tác</p>
+                  <p id="cms-contact-location" class="text-sm sm:text-base font-semibold text-ivory mt-1">
                     TP. Hồ Chí Minh, Việt Nam
                   </p>
-                  <p id="cms-contact-location-note" class="text-xs text-[#8E96A8] mt-1">
+                  <p id="cms-contact-location-note" class="text-xs text-[#949DB0] leading-relaxed mt-1.5">
                     Sẵn sàng công tác &amp; chỉ đạo sản xuất tại các tỉnh thành trên toàn quốc và quốc tế.
                   </p>
                 </div>
               </div>
 
-              <!-- Collaboration Tags -->
-              <div class="pt-4 border-t border-white/[0.07]">
-                <p class="text-xs uppercase tracking-wider text-[#8E96A8] font-medium mb-3">Lĩnh vực hợp tác trọng tâm</p>
-                <div id="cms-contact-tags" class="flex flex-wrap gap-2">
-                  <span class="px-3 py-1.5 rounded-lg bg-slateDark border border-white/[0.08] text-xs text-[#D5DAE4]">Tổng đạo diễn Lễ hội &amp; Sự kiện</span>
-                  <span class="px-3 py-1.5 rounded-lg bg-slateDark border border-white/[0.08] text-xs text-[#D5DAE4]">Cầu truyền hình &amp; Live TV</span>
-                  <span class="px-3 py-1.5 rounded-lg bg-slateDark border border-white/[0.08] text-xs text-[#D5DAE4]">Thỉnh giảng &amp; Cố vấn học thuật</span>
-                  <span class="px-3 py-1.5 rounded-lg bg-slateDark border border-white/[0.08] text-xs text-[#D5DAE4]">MV &amp; Phim tài liệu doanh nghiệp</span>
-                </div>
+            </div>
+
+            <!-- Bottom: 4 Balanced Collaboration Focus Tags -->
+            <div class="mt-7 pt-6 border-t border-white/[0.07]">
+              <p class="text-xs uppercase tracking-[0.16em] text-[#9BA3B4] font-semibold text-center mb-4">
+                Lĩnh vực hợp tác trọng tâm
+              </p>
+              <div id="cms-contact-tags" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                <span class="px-4 py-2.5 rounded-xl bg-[#12161F] border border-gold/20 text-xs sm:text-[13px] font-medium text-[#E2E6EE] text-center">Tổng đạo diễn Lễ hội &amp; Sự kiện</span>
+                <span class="px-4 py-2.5 rounded-xl bg-[#12161F] border border-gold/20 text-xs sm:text-[13px] font-medium text-[#E2E6EE] text-center">Cầu truyền hình &amp; Live TV</span>
+                <span class="px-4 py-2.5 rounded-xl bg-[#12161F] border border-gold/20 text-xs sm:text-[13px] font-medium text-[#E2E6EE] text-center">Thỉnh giảng &amp; Cố vấn học thuật</span>
+                <span class="px-4 py-2.5 rounded-xl bg-[#12161F] border border-gold/20 text-xs sm:text-[13px] font-medium text-[#E2E6EE] text-center">MV &amp; Phim tài liệu doanh nghiệp</span>
               </div>
             </div>
+
           </div>
-
-          <!-- Right Column: Interactive Contact Form -->
-          <div class="lg:col-span-7 min-w-0 reveal reveal-delay-1">
-            <div class="rounded-3xl bg-obsidian p-7 sm:p-10 border border-white/[0.08] shadow-[0_20px_50px_rgba(0,0,0,0.65)]">
-
-              <form id="contact-form" class="space-y-5" novalidate>
-                <div class="flex items-center justify-between mb-2">
-                  <h3 class="font-editorial text-2xl font-bold text-ivory">Gửi Lời Mời Hợp Tác</h3>
-                  <span class="text-xs text-[#8E96A8]">* Thông tin bắt buộc</span>
-                </div>
-
-                <!-- Validation Error Banner -->
-                <div id="contact-error" class="hidden p-3.5 rounded-xl bg-red-950/60 border border-red-500/40 text-xs sm:text-sm text-red-200"></div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label for="contact-name" class="block text-xs font-semibold uppercase tracking-wider text-[#C8CDD8] mb-2">
-                      Họ và tên / Quý đơn vị <span class="text-gold">*</span>
-                    </label>
-                    <input
-                      id="contact-name"
-                      name="name"
-                      type="text"
-                      required
-                      placeholder="Ví dụ: Ban Tổ chức / Công ty..."
-                      class="editorial-input w-full rounded-xl px-4 py-3.5 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label for="contact-email" class="block text-xs font-semibold uppercase tracking-wider text-[#C8CDD8] mb-2">
-                      Email liên hệ <span class="text-gold">*</span>
-                    </label>
-                    <input
-                      id="contact-email"
-                      name="email"
-                      type="email"
-                      required
-                      placeholder="ten@donvi.vn"
-                      class="editorial-input w-full rounded-xl px-4 py-3.5 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label for="contact-phone" class="block text-xs font-semibold uppercase tracking-wider text-[#C8CDD8] mb-2">
-                      Số điện thoại
-                    </label>
-                    <input
-                      id="contact-phone"
-                      name="phone"
-                      type="tel"
-                      placeholder="09xx xxx xxx"
-                      class="editorial-input w-full rounded-xl px-4 py-3.5 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label for="contact-subject" class="block text-xs font-semibold uppercase tracking-wider text-[#C8CDD8] mb-2">
-                      Hạng mục hợp tác
-                    </label>
-                    <select
-                      id="contact-subject"
-                      name="subject"
-                      class="editorial-input w-full rounded-xl px-4 py-3.5 text-sm"
-                    >
-                      <option value="Tổng Đạo diễn Lễ hội & Giám đốc Sự kiện">Tổng Đạo diễn Lễ hội &amp; Giám đốc Sự kiện</option>
-                      <option value="Đạo diễn Sân khấu & Truyền hình Trực tiếp">Đạo diễn Sân khấu &amp; Truyền hình Trực tiếp</option>
-                      <option value="Giảng dạy, Hội thảo & Cố vấn Học thuật">Giảng dạy, Hội thảo &amp; Cố vấn Học thuật</option>
-                      <option value="Sản xuất MV & Phim Tài liệu Doanh nghiệp">Sản xuất MV &amp; Phim Tài liệu Doanh nghiệp</option>
-                      <option value="Hợp tác Chuyên môn Khác">Hợp tác Chuyên môn Khác</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label for="contact-message" class="block text-xs font-semibold uppercase tracking-wider text-[#C8CDD8] mb-2">
-                    Nội dung trao đổi chi tiết <span class="text-gold">*</span>
-                  </label>
-                  <textarea
-                    id="contact-message"
-                    name="message"
-                    rows="4"
-                    required
-                    placeholder="Chia sẻ sơ bộ về quy mô chương trình, thời gian dự kiến hoặc nội dung hợp tác..."
-                    class="editorial-input w-full rounded-xl px-4 py-3.5 text-sm resize-y"
-                  ></textarea>
-                </div>
-
-                <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <p class="text-xs text-[#8E96A8]">
-                    Tiếp nhận trực tiếp qua: <span id="cms-contact-form-email" class="text-gold-light font-medium">yentran.3866@gmail.com</span>
-                  </p>
-                  <button
-                    id="contact-submit-btn"
-                    type="submit"
-                    class="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-full bg-metallic-gold text-obsidian font-bold text-xs sm:text-sm uppercase tracking-wider shadow-[0_8px_28px_rgba(197,160,89,0.3)] hover:shadow-[0_12px_34px_rgba(197,160,89,0.45)] transition-all duration-300 cursor-pointer shrink-0"
-                  >
-                    <span>Gửi Thông Tin Hợp Tác</span>
-                    <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>
-                  </button>
-                </div>
-              </form>
-
-              <!-- Smooth JS Confirmation State -->
-              <div id="contact-success" class="hidden py-6 text-center space-y-5">
-                <div class="w-16 h-16 rounded-full bg-gold/15 border border-gold/50 text-gold mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(197,160,89,0.25)]">
-                  <i class="fa-solid fa-check text-2xl" aria-hidden="true"></i>
-                </div>
-
-                <div class="space-y-2 max-w-lg mx-auto">
-                  <span class="text-xs font-bold uppercase tracking-[0.2em] text-gold">Gửi Thông Tin Thành Công</span>
-                  <h4 class="font-editorial text-2xl sm:text-3xl font-bold text-ivory">
-                    Trân trọng cảm ơn <span id="success-sender-name" class="text-gold-light">Quý đối tác</span>!
-                  </h4>
-                  <p class="text-sm text-[#B2B8C6] leading-relaxed">
-                    Yêu cầu hợp tác về hạng mục <strong id="success-topic" class="text-ivory font-semibold">Sự kiện</strong> đã được ghi nhận thành công cho <strong class="text-ivory font-semibold">ThS. Trần Hoà Yên</strong> (<span class="text-gold-light">yentran.3866@gmail.com</span>).
-                  </p>
-                </div>
-
-                <div class="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <a
-                    id="contact-mailto-fallback"
-                    href="mailto:yentran.3866@gmail.com"
-                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-metallic-gold text-obsidian text-xs font-bold uppercase tracking-wider transition-all"
-                  >
-                    <i class="fa-regular fa-envelope" aria-hidden="true"></i>
-                    <span>Mở ứng dụng Email gửi trực tiếp</span>
-                  </a>
-                  <button
-                    id="contact-reset-btn"
-                    type="button"
-                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-obsidian border border-white/15 hover:border-gold/50 text-xs font-semibold uppercase tracking-wider text-ivory transition-colors cursor-pointer"
-                  >
-                    <span>Gửi lời nhắn khác</span>
-                  </button>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
         </div>
 
       </div>
@@ -1419,7 +1301,7 @@
   <!-- Supabase Runtime & Main JavaScript -->
   <script src="./js/env-config.js" defer></script>
   <script src="./js/vendor/supabase.js" defer></script>
-  <script src="./js/supabase-client.js?v=20261225d" defer></script>
-  <script src="./js/main.js?v=20261225d" defer></script>
+  <script src="./js/supabase-client.js?v=20261225e" defer></script>
+  <script src="./js/main.js?v=20261225e" defer></script>
 </body>
 </html>
