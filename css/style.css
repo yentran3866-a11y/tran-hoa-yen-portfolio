@@ -7,7 +7,7 @@
 
 :root {
   --bg-primary: #0B0D10;
-  --bg-secondary: #14171D;
+  --bg-secondary: #12151C;
   --bg-elevated: #1B2029;
   --text-primary: #F5F5F7;
   --text-secondary: #B2B8C6;
@@ -15,6 +15,8 @@
   --gold-primary: #C5A059;
   --gold-light: #E4C88E;
   --gold-dark: #947232;
+  --aura-gold: #D4AF37;
+  --aura-amber: #B8863B;
   --border-subtle: rgba(245, 245, 247, 0.08);
   --border-gold: rgba(197, 160, 89, 0.28);
   --border-gold-strong: rgba(197, 160, 89, 0.65);
@@ -35,6 +37,11 @@ body {
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+main {
+  position: relative;
+  overflow-x: clip;
 }
 
 body.modal-locked {
@@ -81,28 +88,283 @@ body.modal-locked {
   font-synthesis: none;
 }
 
-/* Hero Milestone Stats — Responsive Vertical Stack (< 768px) & Lining Tabular Numerals */
+.hero-title-display {
+  font-size: clamp(1.95rem, 8.1vw, 3.2rem);
+  line-height: 1.2;
+}
+
+@media (min-width: 1024px) {
+  .hero-title-display {
+    font-size: clamp(2.35rem, 3.45vw, 3.35rem);
+    line-height: 1.16;
+  }
+}
+
+/* ==========================================================================
+   FRAMELESS HERO PORTRAIT, BOTTOM DISSOLVE MASK & CINEMATIC BREATHING AURA
+   ========================================================================== */
+.hero-portrait-stage {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-aura-wrap {
+  position: absolute;
+  inset: -10% -14% -4% -14%;
+  pointer-events: none;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-aura-layer {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Lớp 1: Quầng hổ phách (#B8863B) lan rộng dịu phía sau */
+.hero-aura-amber {
+  width: 96%;
+  height: 92%;
+  top: 4%;
+  background: radial-gradient(
+    ellipse 62% 58% at 50% 46%,
+    rgba(184, 134, 59, 0.34) 0%,
+    rgba(148, 114, 50, 0.16) 44%,
+    rgba(92, 62, 22, 0.05) 70%,
+    transparent 88%
+  );
+  filter: blur(46px);
+  animation: auraBreatheSlow 9.6s ease-in-out -2.8s infinite;
+}
+
+/* Lớp 2: Spotlight vàng đồng (#D4AF37) tập trung sau đầu & vai chủ thể */
+.hero-aura-core {
+  width: 76%;
+  height: 76%;
+  top: 8%;
+  background: radial-gradient(
+    ellipse 54% 56% at 50% 42%,
+    rgba(212, 175, 55, 0.5) 0%,
+    rgba(197, 160, 89, 0.25) 42%,
+    rgba(184, 134, 59, 0.07) 68%,
+    transparent 85%
+  );
+  filter: blur(32px);
+  animation: auraBreathe 8s ease-in-out infinite;
+}
+
+/* Lớp 3: Ánh ấm sâu nâng chân dung hòa vào sàn sân khấu */
+.hero-aura-pedestal {
+  width: 84%;
+  height: 44%;
+  bottom: 2%;
+  background: radial-gradient(
+    ellipse 66% 48% at 50% 65%,
+    rgba(212, 175, 55, 0.22) 0%,
+    rgba(166, 120, 46, 0.1) 52%,
+    transparent 84%
+  );
+  filter: blur(36px);
+  animation: auraBreathe 8.6s ease-in-out -4.2s infinite;
+}
+
+@keyframes auraBreathe {
+  0%,
+  100% {
+    transform: scale3d(0.96, 0.96, 1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale3d(1.06, 1.06, 1);
+    opacity: 0.75;
+  }
+}
+
+@keyframes auraBreatheSlow {
+  0%,
+  100% {
+    transform: scale3d(0.97, 0.97, 1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale3d(1.05, 1.05, 1);
+    opacity: 0.7;
+  }
+}
+
+/* Thẻ ảnh chân dung trong suốt (.PNG tách nền hoặc ảnh studio) + làm tan 20% mí dưới */
+.hero-portrait-figure {
+  position: relative;
+  z-index: 10;
+  background: transparent !important;
+  border: 0;
+  box-shadow: none;
+}
+
+.hero-portrait-img {
+  display: block;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 79%,
+    rgba(0, 0, 0, 0.72) 86%,
+    rgba(0, 0, 0, 0.3) 93%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 79%,
+    rgba(0, 0, 0, 0.72) 86%,
+    rgba(0, 0, 0, 0.3) 93%,
+    transparent 100%
+  );
+}
+
+.hero-portrait-tagline {
+  text-shadow: 0 2px 18px rgba(11, 13, 16, 0.92);
+}
+
+/* ==========================================================================
+   EDITORIAL 4-STAT MILESTONES STRIP (HAIRLINE DIVIDERS & LINING NUMERALS)
+   ========================================================================== */
+.hero-stats-bar {
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(212, 175, 55, 0.028) 50%,
+    transparent 100%
+  );
+}
+
+.hero-stats-bar::before,
+.hero-stats-bar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+}
+
+.hero-stats-bar::before {
+  top: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(184, 134, 59, 0.16) 14%,
+    rgba(212, 175, 55, 0.42) 50%,
+    rgba(184, 134, 59, 0.16) 86%,
+    transparent 100%
+  );
+}
+
+.hero-stats-bar::after {
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(184, 134, 59, 0.12) 14%,
+    rgba(212, 175, 55, 0.3) 50%,
+    rgba(184, 134, 59, 0.12) 86%,
+    transparent 100%
+  );
+}
+
+.hero-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1024px) {
+  .hero-stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .hero-stat-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.4rem;
   min-width: 0;
+  padding: 1.25rem 0.75rem;
 }
 
-@media (min-width: 768px) {
+@media (max-width: 1023.98px) {
+  .hero-stat-card:nth-child(odd) {
+    padding-left: 0.25rem;
+    padding-right: 1rem;
+  }
+  .hero-stat-card:nth-child(even) {
+    padding-left: 1.15rem;
+    padding-right: 0.25rem;
+  }
+  .hero-stat-card:nth-child(even)::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 16%;
+    bottom: 16%;
+    width: 1px;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(212, 175, 55, 0.28) 50%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+  .hero-stat-card:nth-child(1),
+  .hero-stat-card:nth-child(2) {
+    border-bottom: 1px solid rgba(212, 175, 55, 0.13);
+  }
+}
+
+@media (min-width: 1024px) {
   .hero-stat-card {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 0.875rem;
+    padding: 1.6rem 1.75rem;
+  }
+  .hero-stat-card:first-child {
+    padding-left: 0.5rem;
+  }
+  .hero-stat-card:last-child {
+    padding-right: 0.5rem;
+  }
+  .hero-stat-card:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 18%;
+    bottom: 18%;
+    width: 1px;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(212, 175, 55, 0.34) 50%,
+      transparent 100%
+    );
+    pointer-events: none;
   }
 }
 
 .hero-stat-value {
   font-family: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
   font-weight: 700;
-  font-size: 2rem;
-  line-height: 1.08;
+  font-size: 2.1rem;
+  min-height: 2.35rem;
+  display: inline-flex;
+  align-items: flex-end;
+  line-height: 1.06;
   letter-spacing: -0.01em;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
@@ -111,49 +373,113 @@ body.modal-locked {
 }
 
 .hero-stat-value--alpha {
-  font-size: 1.65rem;
-  letter-spacing: 0.01em;
-  line-height: 1.12;
+  font-size: 1.72rem;
+  line-height: 1.14;
+  letter-spacing: 0.02em;
 }
 
 @media (min-width: 640px) {
   .hero-stat-value {
-    font-size: 2.25rem;
+    font-size: 2.45rem;
+    min-height: 2.7rem;
   }
   .hero-stat-value--alpha {
-    font-size: 1.85rem;
-  }
-}
-
-@media (min-width: 768px) {
-  .hero-stat-value--alpha {
-    padding-top: 0.1rem;
-  }
-}
-
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .hero-stat-value--alpha {
-    font-size: 1.72rem;
+    font-size: 1.98rem;
   }
 }
 
 .hero-stat-label {
+  margin-top: 0.5rem;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 0.78rem;
   font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-primary);
   font-synthesis: none;
   font-kerning: normal;
   line-height: 1.45;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.07em;
+}
+
+@media (min-width: 640px) {
+  .hero-stat-label {
+    font-size: 0.83rem;
+  }
 }
 
 .hero-stat-sublabel {
+  margin-top: 0.2rem;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 0.75rem;
   font-weight: 400;
+  color: #949DB0;
   font-synthesis: none;
   font-kerning: normal;
   line-height: 1.5;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
+/* ==========================================================================
+   AMBIENT GOLDEN AURA & GRADIENT HAIRLINE TRANSITIONS ACROSS SECTIONS
+   ========================================================================== */
+.editorial-section {
+  position: relative;
+  overflow-x: clip;
+}
+
+.section-gold-hairline::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 1240px);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(184, 134, 59, 0.1) 12%,
+    rgba(212, 175, 55, 0.38) 50%,
+    rgba(184, 134, 59, 0.1) 88%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.section-ambient-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.section-ambient-aura--center {
+  background: radial-gradient(
+    ellipse 64% 340px at 50% 0%,
+    rgba(212, 175, 55, 0.075) 0%,
+    rgba(184, 134, 59, 0.025) 54%,
+    transparent 82%
+  );
+}
+
+.section-ambient-aura--right {
+  background: radial-gradient(
+    ellipse 58% 360px at 74% 0%,
+    rgba(212, 175, 55, 0.07) 0%,
+    rgba(184, 134, 59, 0.024) 55%,
+    transparent 82%
+  );
+}
+
+.section-ambient-aura--left {
+  background: radial-gradient(
+    ellipse 58% 360px at 26% 0%,
+    rgba(212, 175, 55, 0.07) 0%,
+    rgba(184, 134, 59, 0.024) 55%,
+    transparent 82%
+  );
 }
 
 /* Metallic Gold Typography & Accents */
@@ -225,15 +551,15 @@ body.modal-locked {
 /* Stage Spotlight & Atmospheric Effects */
 .stage-spotlight {
   background:
-    radial-gradient(ellipse 70% 50% at 50% -5%, rgba(197, 160, 89, 0.14) 0%, rgba(11, 13, 16, 0) 70%),
-    radial-gradient(circle at 82% 28%, rgba(197, 160, 89, 0.08) 0%, rgba(11, 13, 16, 0) 55%);
+    radial-gradient(ellipse 68% 48% at 68% 36%, rgba(212, 175, 55, 0.1) 0%, rgba(11, 13, 16, 0) 70%),
+    radial-gradient(ellipse 65% 45% at 25% 10%, rgba(184, 134, 59, 0.07) 0%, rgba(11, 13, 16, 0) 65%);
 }
 
 .editorial-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(245, 245, 247, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(245, 245, 247, 0.025) 1px, transparent 1px);
-  background-size: 64px 64px;
+    linear-gradient(to right, rgba(245, 245, 247, 0.02) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 245, 247, 0.02) 1px, transparent 1px);
+  background-size: 72px 72px;
 }
 
 /* Editorial Cards & Stage Frames */
@@ -396,15 +722,6 @@ select.editorial-input:-webkit-autofill {
   transition: background-color 5000s ease-in-out 0s;
 }
 
-/* Stage Corner Crop Marks (Editorial Camera Viewfinder) */
-.viewfinder-corner {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: rgba(197, 160, 89, 0.65);
-  pointer-events: none;
-}
-
 /* Reduced Motion Support */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -417,6 +734,11 @@ select.editorial-input:-webkit-autofill {
   }
   .card-animate-in {
     animation: none !important;
+  }
+  .hero-aura-layer {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0.56 !important;
   }
 }
 

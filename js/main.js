@@ -261,10 +261,13 @@ function hydrateProfile(profile) {
     setText('cms-hero-name', h.fullName);
     setText('cms-hero-manifesto', h.manifesto);
     setText('cms-hero-lead', sanitizeCmsText(h.lead));
-    setText('cms-hero-livetag', h.liveTag);
-    setText('cms-hero-timecode', h.timecode);
-    setText('cms-hero-caption-label', h.captionLabel);
-    setText('cms-hero-caption-title', h.captionTitle);
+
+    const captionEl = document.getElementById('cms-hero-caption-title');
+    if (captionEl) {
+      const captionText = sanitizeCmsText(h.captionTitle || '').trim();
+      captionEl.textContent = captionText;
+      captionEl.classList.toggle('hidden', !captionText);
+    }
 
     if (Array.isArray(h.roles) && h.roles.length) {
       const rolesEl = document.getElementById('cms-hero-roles');
@@ -300,10 +303,8 @@ function hydrateProfile(profile) {
             return `
             <div class="hero-stat-card">
               <span class="${valClass}">${escapeHtml(rawVal)}</span>
-              <div class="min-w-0">
-                <p class="hero-stat-label text-xs sm:text-[13px] xl:text-sm text-ivory uppercase">${escapeHtml(st.label)}</p>
-                <p class="hero-stat-sublabel text-xs text-[#8E96A8] mt-0.5">${escapeHtml(st.sublabel)}</p>
-              </div>
+              <p class="hero-stat-label">${escapeHtml(st.label)}</p>
+              <p class="hero-stat-sublabel">${escapeHtml(st.sublabel)}</p>
             </div>
           `;
           })
