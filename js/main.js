@@ -301,7 +301,7 @@ function hydrateProfile(profile) {
               ? 'hero-stat-value hero-stat-value--alpha text-metallic-gold'
               : 'hero-stat-value text-metallic-gold';
             return `
-            <div class="hero-stat-card">
+            <div class="hero-stat-card flex flex-col items-center text-center">
               <span class="${valClass}">${escapeHtml(rawVal)}</span>
               <p class="hero-stat-label">${escapeHtml(st.label)}</p>
               <p class="hero-stat-sublabel">${escapeHtml(st.sublabel)}</p>

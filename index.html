@@ -70,7 +70,7 @@
   </script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=20261225d" />
 
   <!-- Structured Data (JSON-LD) -->
   <script type="application/ld+json">
@@ -218,7 +218,7 @@
     <!-- =================================================================== -->
     <!-- 1. HERO SECTION — CINEMATIC EDITORIAL & STAGE ART                   -->
     <!-- =================================================================== -->
-    <section id="hero" class="editorial-section pt-20 sm:pt-24 lg:pt-24 pb-10 sm:pb-12 lg:pb-14 stage-spotlight">
+    <section id="hero" class="editorial-section pt-[4.5rem] sm:pt-20 lg:pt-20 pb-10 sm:pb-12 lg:pb-14 stage-spotlight">
 
       <!-- Optional Ambient Full-Stage Showreel Background Video (R2 HTML5 Video) -->
       <div id="cms-hero-bg-video-layer" class="hidden pointer-events-none absolute inset-0 z-0 overflow-hidden">
@@ -238,7 +238,8 @@
       <div class="pointer-events-none absolute -top-28 left-1/4 w-[540px] h-[460px] rounded-full bg-gold/[0.06] blur-[130px]" aria-hidden="true"></div>
 
       <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] gap-7 sm:gap-9 lg:gap-10 xl:gap-14 items-center lg:min-h-[calc(90svh-5.5rem)]">
+        <!-- 2-Column Hero Stage -->
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] gap-6 sm:gap-8 lg:gap-8 xl:gap-12 items-center lg:min-h-[calc(88svh-5rem)]">
 
           <!-- Left Column (45% Desktop / 2nd on Mobile): Editorial Identity & Manifesto -->
           <div class="order-2 lg:order-1 min-w-0 space-y-5 sm:space-y-6 lg:space-y-7 text-center lg:text-left lg:py-8 reveal reveal-delay-1">
@@ -295,17 +296,16 @@
             </div>
           </div>
 
-          <!-- Right Column (55% Desktop / 1st on Mobile): Frameless Portrait & Breathing Stage Aura -->
+          <!-- Right Column (55% Desktop / 1st on Mobile): Enlarged Frameless Portrait & 3-Layer Stage Backlight -->
           <div class="order-1 lg:order-2 min-w-0 lg:self-end reveal">
-            <div class="hero-portrait-stage max-w-[350px] sm:max-w-[430px] lg:max-w-none mx-auto flex flex-col items-center justify-end pt-1 lg:pt-4 pb-1">
-              <!-- Multi-Layer Cinematic Breathing Golden-Bronze Spotlight Aura -->
+            <div class="hero-portrait-stage w-full mx-auto flex flex-col items-center justify-end -mt-6 sm:-mt-8 lg:-mt-12 pb-1">
+              <!-- Stage Backlight Aura (Outer Bronze Glow + Champagne Core Spotlight behind Head/Neck/Shoulders) -->
               <div class="hero-aura-wrap" aria-hidden="true">
-                <span class="hero-aura-layer hero-aura-amber"></span>
+                <span class="hero-aura-layer hero-aura-outer"></span>
                 <span class="hero-aura-layer hero-aura-core"></span>
-                <span class="hero-aura-layer hero-aura-pedestal"></span>
               </div>
 
-              <!-- Transparent Frameless Portrait (.PNG Cutout Ready + Soft 20% Bottom Dissolve) -->
+              <!-- Transparent Frameless Portrait (.PNG Cutout + Rim Light + Soft 20% Bottom Dissolve) -->
               <div class="hero-portrait-figure relative w-full flex items-end justify-center">
                 <img
                   id="cms-hero-portrait"
@@ -313,7 +313,7 @@
                   alt="Đạo diễn Sân khấu - Truyền hình ThS. Trần Hoà Yên"
                   fetchpriority="high"
                   decoding="async"
-                  class="hero-portrait-img w-auto max-w-full max-h-[47svh] sm:max-h-[55svh] lg:max-h-[76svh] xl:max-h-[81svh] object-contain object-bottom select-none"
+                  class="hero-portrait-img select-none mx-auto"
                 />
 
                 <!-- Showreel Background Video (Frameless & Masked when R2 .mp4 configured) -->
@@ -323,7 +323,7 @@
                   loop
                   playsinline
                   preload="metadata"
-                  class="hidden hero-portrait-img absolute inset-0 w-full h-full object-contain object-bottom opacity-0 transition-opacity duration-700"
+                  class="hidden hero-portrait-img absolute inset-0 w-full h-full object-contain object-bottom opacity-0 transition-opacity duration-700 mx-auto"
                 ></video>
 
                 <!-- Center Floating Play Showreel Trigger (shown when Showreel exists) -->
@@ -341,7 +341,7 @@
               <!-- Slim Unboxed Editorial Tagline at Foot of Portrait (auto-hidden when empty in site_profile) -->
               <p
                 id="cms-hero-caption-title"
-                class="hero-portrait-tagline relative z-20 -mt-3 sm:-mt-4 lg:-mt-5 px-3 font-editorial italic text-xs sm:text-[13px] xl:text-sm text-[#EADAB8]/85 tracking-[0.11em] sm:tracking-[0.14em] leading-relaxed text-center max-w-lg mx-auto"
+                class="hero-portrait-tagline relative z-20 -mt-2 sm:-mt-3 lg:-mt-3 px-3 font-editorial italic text-xs sm:text-[13px] xl:text-sm text-[#EADAB8]/90 tracking-[0.11em] sm:tracking-[0.14em] leading-relaxed text-center max-w-lg mx-auto"
               >
                 Từ Phòng Điều Khiển VTV9 Đến Đại Cảnh Sân Khấu Quốc Gia
               </p>
@@ -350,25 +350,25 @@
 
         </div>
 
-        <!-- Editorial Key Milestones Strip -->
-        <div class="hero-stats-bar mt-9 sm:mt-11 lg:mt-3 reveal reveal-delay-2">
-          <div id="cms-hero-stats" class="hero-stats-grid">
-            <div class="hero-stat-card">
+        <!-- Independent Full-Width 4-Stat Editorial Strip Below Hero -->
+        <div class="hero-stats-bar w-full mt-8 sm:mt-10 lg:mt-4 reveal reveal-delay-2">
+          <div id="cms-hero-stats" class="hero-stats-grid w-full grid grid-cols-2 lg:grid-cols-4">
+            <div class="hero-stat-card flex flex-col items-center text-center">
               <span class="hero-stat-value text-metallic-gold">18</span>
               <p class="hero-stat-label">Năm Làm Nghề</p>
               <p class="hero-stat-sublabel">Bền bỉ sáng tạo (2008 – 2026)</p>
             </div>
-            <div class="hero-stat-card">
+            <div class="hero-stat-card flex flex-col items-center text-center">
               <span class="hero-stat-value hero-stat-value--alpha text-metallic-gold">VTV9</span>
               <p class="hero-stat-label">Đài TH Việt Nam</p>
               <p class="hero-stat-sublabel">Phòng Đạo diễn - Quay phim</p>
             </div>
-            <div class="hero-stat-card">
+            <div class="hero-stat-card flex flex-col items-center text-center">
               <span class="hero-stat-value text-metallic-gold">15+</span>
               <p class="hero-stat-label">Cụm Tác Phẩm Lớn</p>
               <p class="hero-stat-sublabel">Cầu truyền hình, Lễ hội, MV</p>
             </div>
-            <div class="hero-stat-card">
+            <div class="hero-stat-card flex flex-col items-center text-center">
               <span class="hero-stat-value text-metallic-gold">02</span>
               <p class="hero-stat-label">Bằng Cấp Chính Quy</p>
               <p class="hero-stat-sublabel">Thạc sĩ QLVH &amp; Cử nhân Đạo diễn</p>
@@ -1419,7 +1419,7 @@
   <!-- Supabase Runtime & Main JavaScript -->
   <script src="./js/env-config.js" defer></script>
   <script src="./js/vendor/supabase.js" defer></script>
-  <script src="./js/supabase-client.js" defer></script>
-  <script src="./js/main.js" defer></script>
+  <script src="./js/supabase-client.js?v=20261225d" defer></script>
+  <script src="./js/main.js?v=20261225d" defer></script>
 </body>
 </html>
