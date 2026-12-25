@@ -6,8 +6,6 @@
     "copyright": "© 2026 Trần Hoà Yên. All Rights Reserved."
   },
   "hero": {
-    "badge": "Cinematic Editorial & Stage Art Portfolio",
-    "eyebrow": "Hồ sơ Nghệ thuật & Học thuật Chính thức",
     "fullName": "THS. TRẦN HOÀ YÊN",
     "roles": [
       "Đạo diễn Sân khấu - Truyền hình",
@@ -15,14 +13,13 @@
       "Giám đốc Sự kiện"
     ],
     "manifesto": "Nghệ thuật không chỉ để ngắm - Để cảm, để yêu, để sống",
-    "lead": "Sự giao thoa chuẩn mực giữa bản lĩnh điều phối phòng máy truyền hình trực tiếp tại VTV9, tư duy dàn dựng đại cảnh sân khấu quốc gia, chiến lược điều hành sự kiện tại IGC (GPG) và tâm huyết sư phạm thực chiến trên giảng đường đại học. https://www.hutech.edu.vn/homepage/hoat-dong-sinh-vien/14617041-ven-man-ong-kinh-dao-dien-sinh-vien-khoa-quan-tri-du-lich-nha-hang-khach-san-tang-cuong-tri-thuc-ngh",
+    "lead": "Sự giao thoa chuẩn mực giữa bản lĩnh điều phối phòng máy truyền hình trực tiếp tại VTV9, tư duy dàn dựng đại cảnh sân khấu quốc gia, chiến lược điều hành sự kiện tại IGC (GPG) và tâm huyết sư phạm thực chiến trên giảng đường đại học.",
     "portraitImage": "/public/images/uploads/chan-dung-3.jpg",
     "portraitAlt": "Không gian ánh sáng nghệ thuật sân khấu và truyền hình — ThS. Trần Hoà Yên",
     "liveTag": "LIVE STAGE & TV",
     "timecode": "2008 — 2026",
     "captionLabel": "Director’s Vision",
     "captionTitle": "Từ Phòng Điều Khiển VTV9 Đến Đại Cảnh Sân Khấu Quốc Gia",
-    "captionNote": "*Ảnh minh họa không gian ánh sáng sân khấu (Có thể tải ảnh chân dung thật tại trang Quản trị /admin)",
     "stats": [
       {
         "value": "18",
@@ -97,8 +94,8 @@
       "badge": "Academic Pillar",
       "title": "Giảng Viên Đại Học",
       "institutionLabel": "Đơn vị giảng dạy",
-      "institutionMain": "Trường Đại học Công nghệ TP.HCM (HUTECH) https://www.hutech.edu.vn/homepage/hoat-dong-sinh-vien/14617041-ven-man-ong-kinh-dao-dien-sinh-vien-khoa-quan-tri-du-lich-nha-hang-khach-san-tang-cuong-tri-thuc-ngh",
-      "institutionSub": "& Nguyên Giảng viên Khoa Truyền thông Sáng tạo – Đại học Nguyễn Tất Thành",
+      "institutionMain": "Trường Đại học Công nghệ TP.HCM (HUTECH)",
+      "institutionSub": "& Nguyên Giảng viên Khoa Truyền thông Sáng tạo - Đại học Nguyễn Tất Thành",
       "courses": [
         {
           "code": "EVT115",

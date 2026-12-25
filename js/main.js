@@ -104,7 +104,6 @@ async function loadCmsContent() {
           if (row.portfolio_header) {
             setText('cms-portfolio-title', row.portfolio_header.sectionTitle);
             setText('cms-portfolio-subtitle', row.portfolio_header.sectionSubtitle);
-            setText('cms-portfolio-footnote', row.portfolio_header.footnote);
           }
           if (row.posts_header) {
             setText('cms-posts-title', row.posts_header.sectionTitle);
@@ -196,7 +195,6 @@ async function loadCmsContent() {
 
     setText('cms-portfolio-title', data.sectionTitle);
     setText('cms-portfolio-subtitle', data.sectionSubtitle);
-    setText('cms-portfolio-footnote', data.footnote);
     setText('cms-mobile-project-count', String(PORTFOLIO_DATA.length));
 
     initFilterTabs();
@@ -260,16 +258,13 @@ function hydrateProfile(profile) {
   // Hero & Showreel
   if (profile.hero) {
     const h = profile.hero;
-    setText('cms-hero-badge', h.badge);
-    setText('cms-hero-eyebrow', h.eyebrow);
     setText('cms-hero-name', h.fullName);
     setText('cms-hero-manifesto', h.manifesto);
-    setText('cms-hero-lead', h.lead);
+    setText('cms-hero-lead', sanitizeCmsText(h.lead));
     setText('cms-hero-livetag', h.liveTag);
     setText('cms-hero-timecode', h.timecode);
     setText('cms-hero-caption-label', h.captionLabel);
     setText('cms-hero-caption-title', h.captionTitle);
-    setText('cms-hero-caption-note', h.captionNote);
 
     if (Array.isArray(h.roles) && h.roles.length) {
       const rolesEl = document.getElementById('cms-hero-roles');
@@ -296,17 +291,22 @@ function hydrateProfile(profile) {
       const statsEl = document.getElementById('cms-hero-stats');
       if (statsEl) {
         statsEl.innerHTML = h.stats
-          .map(
-            (st) => `
-            <div class="flex items-start gap-3.5">
-              <span class="font-editorial text-3xl sm:text-4xl font-bold text-metallic-gold">${escapeHtml(st.value)}</span>
-              <div>
-                <p class="text-xs sm:text-sm font-semibold text-ivory uppercase tracking-wider">${escapeHtml(st.label)}</p>
-                <p class="text-xs text-[#8E96A8] mt-0.5">${escapeHtml(st.sublabel)}</p>
+          .map((st) => {
+            const rawVal = String(st.value || '').trim();
+            const isAlpha = /[A-Za-zÀ-ỹ]/.test(rawVal) || rawVal.length >= 4;
+            const valClass = isAlpha
+              ? 'hero-stat-value hero-stat-value--alpha text-metallic-gold'
+              : 'hero-stat-value text-metallic-gold';
+            return `
+            <div class="hero-stat-card">
+              <span class="${valClass}">${escapeHtml(rawVal)}</span>
+              <div class="min-w-0">
+                <p class="hero-stat-label text-xs sm:text-[13px] xl:text-sm text-ivory uppercase">${escapeHtml(st.label)}</p>
+                <p class="hero-stat-sublabel text-xs text-[#8E96A8] mt-0.5">${escapeHtml(st.sublabel)}</p>
               </div>
             </div>
-          `
-          )
+          `;
+          })
           .join('');
       }
     }
@@ -642,9 +642,9 @@ function unmountVideoPlayer(container) {
 function renderPillarColumn(col, iconClass, boxesHeading, itemsHeading) {
   const boxes = col.courses || col.domains || [];
   const items = col.methods || col.capabilities || [];
-  const mainLabel = col.institutionLabel || col.orgLabel || '';
-  const mainTitle = col.institutionMain || col.orgMain || '';
-  const subTitle = col.institutionSub || col.orgSub || '';
+  const mainLabel = sanitizeCmsText(col.institutionLabel || col.orgLabel || '');
+  const mainTitle = sanitizeCmsText(col.institutionMain || col.orgMain || '');
+  const subTitle = sanitizeCmsText(col.institutionSub || col.orgSub || '');
 
   return `
     <div class="rounded-3xl bg-obsidian border border-gold/25 hover:border-gold/60 transition-all duration-400 p-7 sm:p-10 flex flex-col justify-between relative overflow-hidden">
@@ -665,10 +665,10 @@ function renderPillarColumn(col, iconClass, boxesHeading, itemsHeading) {
           </div>
         </div>
 
-        <div class="p-4 rounded-xl bg-slateDark/90 border border-white/[0.07] mb-6">
-          <p class="text-xs uppercase tracking-wider text-gold-light font-semibold mb-1">${escapeHtml(mainLabel)}</p>
-          <p class="text-sm sm:text-base font-semibold text-ivory leading-snug">${escapeHtml(mainTitle)}</p>
-          <p class="text-xs sm:text-sm text-[#A6ADBB] mt-1">${escapeHtml(subTitle)}</p>
+        <div class="p-4 sm:px-5 sm:py-[18px] rounded-xl bg-slateDark/90 border border-white/[0.07] mb-6">
+          <p class="text-xs uppercase tracking-[0.12em] text-gold-light font-semibold mb-2">${escapeHtml(mainLabel)}</p>
+          <p class="text-[15px] sm:text-base font-semibold text-ivory leading-relaxed">${escapeHtml(mainTitle)}</p>
+          ${subTitle ? `<p class="text-xs sm:text-sm text-[#B2B8C6] leading-relaxed mt-1.5">${escapeHtml(subTitle)}</p>` : ''}
         </div>
 
         <div class="mb-6">
@@ -820,25 +820,6 @@ function renderPortfolioGrid(category, animate = true) {
           />
           <div class="absolute inset-0 bg-gradient-to-t from-[#14171D] via-[#0B0D10]/35 to-transparent"></div>
 
-          <div class="absolute top-3.5 left-3.5 right-3.5 flex items-start justify-between gap-2">
-            <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-medium tracking-wide bg-[#0B0D10]/85 text-[#E4C88E] border border-[#C5A059]/35 backdrop-blur-md truncate">
-              ${escapeHtml(item.categoryName)}
-            </span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${
-                hasVideo
-                  ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-[#C5A059] text-[#0B0D10] shadow-md">
-                       <i class="fa-solid fa-video text-[9px]" aria-hidden="true"></i>
-                       <span>Video</span>
-                     </span>`
-                  : ''
-              }
-              <span class="font-editorial italic text-xs px-2.5 py-1 rounded-md bg-[#0B0D10]/80 text-[#C5A059] border border-white/10 backdrop-blur-md">
-                #${escapeHtml(item.code || String(idx + 1).padStart(2, '0'))}
-              </span>
-            </div>
-          </div>
-
           ${
             hasVideo
               ? `<button
@@ -850,10 +831,12 @@ function renderPortfolioGrid(category, animate = true) {
                  >
                    <i class="fa-solid fa-play text-sm pl-0.5" aria-hidden="true"></i>
                  </button>`
-              : `<div class="absolute bottom-3.5 right-3.5 w-9 h-9 rounded-full bg-[#0B0D10]/85 border border-[#C5A059]/50 text-[#C5A059] flex items-center justify-center transform translate-y-1 opacity-85 group-hover:translate-y-0 group-hover:opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#0B0D10] transition-all duration-300">
-                   <i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i>
-                 </div>`
+              : ''
           }
+
+          <div class="absolute bottom-3.5 right-3.5 w-9 h-9 rounded-full bg-[#0B0D10]/85 border border-[#C5A059]/50 text-[#C5A059] flex items-center justify-center transform translate-y-1 opacity-85 group-hover:translate-y-0 group-hover:opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#0B0D10] transition-all duration-300">
+            <i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i>
+          </div>
         </div>
 
         <div class="p-6 flex-1 flex flex-col justify-between">
@@ -1646,15 +1629,30 @@ function initCopyEmailButton() {
 // ============================================================================
 // HELPER UTILITIES
 // ============================================================================
+const TRUNCATED_HUTECH_URL_RE =
+  /\s*https?:\/\/(?:www\.)?hutech\.edu\.vn\/\S*tri-thuc-ngh(?=\s|$)/gi;
+
+function sanitizeCmsText(str) {
+  if (typeof str !== 'string') return '';
+  let out = str.normalize('NFC');
+  if (TRUNCATED_HUTECH_URL_RE.test(out)) {
+    out = out.replace(TRUNCATED_HUTECH_URL_RE, '').trim();
+  }
+  TRUNCATED_HUTECH_URL_RE.lastIndex = 0;
+  return out;
+}
+
 function setText(id, value) {
-  if (typeof value !== 'string' || !value) return;
+  if (typeof value !== 'string') return;
+  const cleaned = sanitizeCmsText(value).trim();
+  if (!cleaned) return;
   const el = document.getElementById(id);
-  if (el) el.textContent = value;
+  if (el) el.textContent = cleaned;
 }
 
 function escapeHtml(str) {
   if (typeof str !== 'string') return '';
-  return str
+  return sanitizeCmsText(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

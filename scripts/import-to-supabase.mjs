@@ -100,9 +100,7 @@ async function main() {
     contact: profileJson.contact || {},
     portfolio_header: {
       sectionTitle: projectsJson.sectionTitle || 'Dự Án & Tác Phẩm Tiêu Biểu',
-      sectionSubtitle: projectsJson.sectionSubtitle || '',
-      footnote:
-        '*Hình ảnh & Video được lưu trữ tốc độ cao trên Cloudflare R2 và quản trị trực tiếp qua /admin'
+      sectionSubtitle: projectsJson.sectionSubtitle || ''
     },
     posts_header: {
       sectionTitle: postsJson.sectionTitle || 'Góc Chia Sẻ & Ghi Chép Nghề Đạo Diễn',
