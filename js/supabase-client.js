@@ -104,7 +104,7 @@
   }
 
   /**
-   * Nhận diện nguồn Video: Cloudflare R2 / HTML5 (.mp4, .webm, .mov) hoặc YouTube
+   * Nhận diện nguồn Video: Cloudflare R2 / HTML5 (.mp4, .webm, .mov), YouTube hoặc Vimeo
    */
   function parseVideoSource(rawUrl) {
     if (!rawUrl || typeof rawUrl !== 'string') {
@@ -113,7 +113,7 @@
     const url = rawUrl.trim();
     if (!url) return { type: 'none', url: '' };
 
-    // Kiểm tra YouTube (watch?v=, youtu.be/, embed/, shorts/, live/)
+    // 1. Kiểm tra YouTube (watch?v=, youtu.be/, embed/, shorts/, live/)
     const ytMatch = url.match(
       /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i
     );
@@ -124,18 +124,45 @@
         url,
         videoId,
         embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1`,
-        autoplayEmbedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`,
+        autoplayEmbedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=0&rel=0&modestbranding=1&playsinline=1`,
         thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
       };
     }
 
-    // Video trực tiếp từ Cloudflare R2 (https://media.hoayendirector.com/...) hoặc file HTML5 video
+    // 2. Kiểm tra Vimeo (vimeo.com/{id} hoặc player.vimeo.com/video/{id})
+    const vimeoMatch = url.match(
+      /(?:vimeo\.com\/(?:video\/|channels\/[^/?#]+\/|groups\/[^/?#]+\/videos\/)?|player\.vimeo\.com\/video\/)(\d+)/i
+    );
+    if (vimeoMatch && vimeoMatch[1]) {
+      const videoId = vimeoMatch[1];
+      return {
+        type: 'vimeo',
+        url,
+        videoId,
+        embedUrl: `https://player.vimeo.com/video/${videoId}?dnt=1`,
+        autoplayEmbedUrl: `https://player.vimeo.com/video/${videoId}?autoplay=1&muted=0&dnt=1`,
+        thumbnailUrl: ''
+      };
+    }
+
+    // 3. Video trực tiếp từ Cloudflare R2 (https://media.hoayendirector.com/...) hoặc file HTML5 video (.mp4, .webm, .mov...)
     const isR2 = /media\.hoayendirector\.com|\.r2\.dev/i.test(url);
+    const hasVideoExt = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(url);
+    if (isR2 || hasVideoExt) {
+      return {
+        type: 'html5',
+        url,
+        src: url,
+        isR2
+      };
+    }
+
+    // Đường dẫn video trực tiếp khác (stream URL không đuôi)
     return {
       type: 'html5',
       url,
       src: url,
-      isR2
+      isR2: false
     };
   }
 
@@ -143,7 +170,8 @@
     const parsed = parseVideoSource(rawUrl);
     if (parsed.type === 'none') return 'none';
     if (parsed.type === 'youtube') return 'youtube';
-    if (parsed.isR2 || /\.(mp4|webm|mov)(\?|$)/i.test(parsed.url)) return 'r2';
+    if (parsed.type === 'vimeo') return 'external';
+    if (parsed.isR2 || /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(parsed.url)) return 'r2';
     return 'external';
   }
 

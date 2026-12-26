@@ -20,6 +20,11 @@ let DIRECTOR_EMAIL = 'yentran.3866@gmail.com';
 let activeCategory = 'all';
 let currentModalProjectId = null;
 let heroVideoObserver = null;
+let cardVideoObserver = null;
+let isAnyDetailModalOpen = false;
+let isHeroIntersecting = true;
+let activeHeroBgVideos = [];
+const visiblePreviewVideos = new Set();
 
 // ============================================================================
 // INITIALIZATION
@@ -32,6 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initPostModalEvents();
   initShowreelModalEvents();
   initCopyEmailButton();
+  initVisibilityResumeEvents();
 
   await loadCmsContent();
 });
@@ -442,6 +448,188 @@ function hydrateProfile(profile) {
 }
 
 // ============================================================================
+// SILENT PREVIEW VIDEO ENGINE (INTERSECTION OBSERVER 25% & MODAL PAUSE/RESUME)
+// ============================================================================
+function prepareMutedPreviewVideo(video) {
+  if (!video) return;
+  try {
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.loop = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+  } catch (_) {}
+}
+
+function safePlayMutedVideo(video) {
+  if (!video || isAnyDetailModalOpen) return;
+  try {
+    prepareMutedPreviewVideo(video);
+    const fallbackBtn = video.parentElement?.querySelector('.card-video-fallback-play');
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          fallbackBtn?.classList.add('hidden');
+        })
+        .catch(() => {
+          if (video.paused && fallbackBtn) {
+            fallbackBtn.classList.remove('hidden');
+          }
+        });
+    }
+  } catch (_) {}
+}
+
+function safePausePreviewVideo(video) {
+  if (!video) return;
+  try {
+    if (!video.paused) {
+      video.pause();
+    }
+  } catch (_) {}
+}
+
+function updateModalOpenState() {
+  const projectOpen = document.getElementById('project-modal')?.classList.contains('is-open');
+  const postOpen = document.getElementById('post-modal')?.classList.contains('is-open');
+  const showreelOpen = document.getElementById('showreel-modal')?.classList.contains('is-open');
+  isAnyDetailModalOpen = Boolean(projectOpen || postOpen || showreelOpen);
+}
+
+function pauseAllBackgroundPreviews() {
+  isAnyDetailModalOpen = true;
+  document
+    .querySelectorAll('.card-preview-video, #cms-hero-frame-video, #cms-hero-bg-video')
+    .forEach((v) => {
+      safePausePreviewVideo(v);
+    });
+}
+
+function resumeVisibleBackgroundPreviews() {
+  updateModalOpenState();
+  if (isAnyDetailModalOpen || document.hidden) return;
+
+  visiblePreviewVideos.forEach((v) => {
+    if (v && v.isConnected) {
+      safePlayMutedVideo(v);
+    } else {
+      visiblePreviewVideos.delete(v);
+    }
+  });
+
+  if (isHeroIntersecting && activeHeroBgVideos.length) {
+    activeHeroBgVideos.forEach((v) => {
+      if (v && v.isConnected) {
+        safePlayMutedVideo(v);
+      }
+    });
+  }
+}
+
+function getOrCreateCardVideoObserver() {
+  if (cardVideoObserver || !('IntersectionObserver' in window)) {
+    return cardVideoObserver;
+  }
+
+  cardVideoObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const video = entry.target;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.25) {
+          visiblePreviewVideos.add(video);
+          if (!isAnyDetailModalOpen) {
+            safePlayMutedVideo(video);
+          }
+        } else {
+          visiblePreviewVideos.delete(video);
+          safePausePreviewVideo(video);
+        }
+      });
+    },
+    { threshold: [0, 0.25] }
+  );
+
+  return cardVideoObserver;
+}
+
+function cleanupPreviewVideosIn(container) {
+  if (!container) return;
+  const observer = cardVideoObserver;
+  container.querySelectorAll('video.card-preview-video').forEach((v) => {
+    visiblePreviewVideos.delete(v);
+    if (observer) observer.unobserve(v);
+    safePausePreviewVideo(v);
+  });
+}
+
+function observePreviewVideosIn(container) {
+  if (!container) return;
+  const videos = container.querySelectorAll('video.card-preview-video');
+  if (!videos.length) return;
+
+  const observer = getOrCreateCardVideoObserver();
+  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+
+  videos.forEach((video) => {
+    prepareMutedPreviewVideo(video);
+
+    const fallbackBtn = video.parentElement?.querySelector('.card-video-fallback-play');
+    video.addEventListener('playing', () => {
+      fallbackBtn?.classList.add('hidden');
+    });
+
+    // Fallback an toàn về ảnh poster nếu file video lỗi tải
+    video.addEventListener('error', () => {
+      visiblePreviewVideos.delete(video);
+      if (observer) observer.unobserve(video);
+      const posterSrc = video.getAttribute('poster');
+      if (posterSrc && video.parentElement) {
+        const img = document.createElement('img');
+        img.src = posterSrc;
+        img.alt = video.getAttribute('aria-label') || '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.className =
+          'card-image w-full h-full object-cover object-center brightness-90 group-hover:brightness-100';
+        video.replaceWith(img);
+        fallbackBtn?.classList.add('hidden');
+      }
+    });
+
+    // Kiểm tra tức thì tỷ lệ hiển thị trong khung nhìn để tránh tải thừa các video nằm khuất
+    const rect = video.getBoundingClientRect();
+    const visiblePx = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0));
+    const ratio = rect.height > 0 ? visiblePx / rect.height : 0;
+
+    if (ratio >= 0.25 && !isAnyDetailModalOpen) {
+      visiblePreviewVideos.add(video);
+      safePlayMutedVideo(video);
+    } else {
+      safePausePreviewVideo(video);
+    }
+
+    if (observer) {
+      observer.observe(video);
+    }
+  });
+}
+
+function initVisibilityResumeEvents() {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      document
+        .querySelectorAll('.card-preview-video, #cms-hero-frame-video, #cms-hero-bg-video')
+        .forEach((v) => safePausePreviewVideo(v));
+    } else {
+      resumeVisibleBackgroundPreviews();
+    }
+  });
+}
+
+// ============================================================================
 // HERO SHOWREEL BACKGROUND VIDEO & FULLSCREEN CINEMA SHOWREEL MODAL
 // ============================================================================
 function hydrateHeroShowreel(hero, posterUrl) {
@@ -455,7 +643,6 @@ function hydrateHeroShowreel(hero, posterUrl) {
   const hasShowreel = parsed.type !== 'none';
 
   if (showreelBtn) showreelBtn.classList.toggle('hidden', !hasShowreel);
-  if (framePlayBtn) framePlayBtn.classList.toggle('hidden', !hasShowreel);
 
   if (hero?.showreelTitle) {
     setText('showreel-modal-title', hero.showreelTitle);
@@ -466,9 +653,10 @@ function hydrateHeroShowreel(hero, posterUrl) {
     heroVideoObserver.disconnect();
     heroVideoObserver = null;
   }
+  activeHeroBgVideos = [];
   [frameVideo, bgVideo].forEach((v) => {
     if (!v) return;
-    v.pause();
+    safePausePreviewVideo(v);
     v.removeAttribute('src');
     v.classList.remove('opacity-100');
     v.classList.add('opacity-0');
@@ -476,27 +664,37 @@ function hydrateHeroShowreel(hero, posterUrl) {
   frameVideo?.classList.add('hidden');
   bgLayer?.classList.add('hidden');
 
-  const prefersReducedMotion =
-    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bgEnabled = hero?.showreelBgEnabled !== false;
   const bgMode = hero?.showreelBgMode || 'frame'; // 'frame' | 'ambient' | 'both' | 'off'
+  const willAutoplayFrameVideo =
+    hasShowreel && parsed.type === 'html5' && bgEnabled && (bgMode === 'frame' || bgMode === 'both');
 
-  // Hỗ trợ chạy nền mượt mà bằng thẻ HTML5 <video> cho video tải lên Cloudflare R2
-  if (hasShowreel && parsed.type === 'html5' && bgEnabled && bgMode !== 'off' && !prefersReducedMotion) {
-    const activeVideos = [];
+  // Ẩn nút Play lớn ở giữa khi video khung Hero đang tự phát để lộ trọn vẹn hình ảnh
+  if (framePlayBtn) {
+    framePlayBtn.classList.toggle('hidden', !hasShowreel || willAutoplayFrameVideo);
+  }
 
+  // Hỗ trợ chạy nền không tiếng mượt mà bằng thẻ HTML5 <video> cho video trực tiếp
+  if (hasShowreel && parsed.type === 'html5' && bgEnabled && bgMode !== 'off') {
     if ((bgMode === 'frame' || bgMode === 'both') && frameVideo) {
+      prepareMutedPreviewVideo(frameVideo);
       if (posterUrl) frameVideo.poster = posterUrl;
       frameVideo.src = parsed.src;
       frameVideo.classList.remove('hidden');
+      frameVideo.classList.add('cursor-pointer');
+      frameVideo.onclick = () => window.openShowreelModal();
       frameVideo.oncanplay = () => {
         frameVideo.classList.remove('opacity-0');
         frameVideo.classList.add('opacity-100');
       };
-      activeVideos.push(frameVideo);
+      frameVideo.onplaying = () => {
+        framePlayBtn?.classList.add('hidden');
+      };
+      activeHeroBgVideos.push(frameVideo);
     }
 
     if ((bgMode === 'ambient' || bgMode === 'both') && bgVideo && bgLayer) {
+      prepareMutedPreviewVideo(bgVideo);
       if (posterUrl) bgVideo.poster = posterUrl;
       bgVideo.src = parsed.src;
       bgLayer.classList.remove('hidden');
@@ -504,29 +702,31 @@ function hydrateHeroShowreel(hero, posterUrl) {
         bgVideo.classList.remove('opacity-0');
         bgVideo.classList.add('opacity-100');
       };
-      activeVideos.push(bgVideo);
+      activeHeroBgVideos.push(bgVideo);
     }
 
-    activeVideos.forEach((v) => {
-      v.play().catch(() => {});
+    activeHeroBgVideos.forEach((v) => {
+      safePlayMutedVideo(v);
     });
 
-    // Tự động tạm dừng video nền khi cuộn khỏi vùng Hero để tối ưu hiệu năng
+    // Tự động tạm dừng video nền khi cuộn khuất khỏi vùng Hero (ngưỡng 25%)
     const heroSection = document.getElementById('hero');
-    if (heroSection && activeVideos.length && 'IntersectionObserver' in window) {
+    if (heroSection && activeHeroBgVideos.length && 'IntersectionObserver' in window) {
       heroVideoObserver = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
-            activeVideos.forEach((v) => {
-              if (entry.isIntersecting) {
-                v.play().catch(() => {});
+            const visible = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+            isHeroIntersecting = visible;
+            activeHeroBgVideos.forEach((v) => {
+              if (visible && !isAnyDetailModalOpen) {
+                safePlayMutedVideo(v);
               } else {
-                v.pause();
+                safePausePreviewVideo(v);
               }
             });
           });
         },
-        { threshold: 0.08 }
+        { threshold: [0, 0.25] }
       );
       heroVideoObserver.observe(heroSection);
     }
@@ -541,6 +741,8 @@ window.openShowreelModal = function openShowreelModal() {
   const modal = document.getElementById('showreel-modal');
   const container = document.getElementById('showreel-video-container');
   if (!modal || !container) return;
+
+  pauseAllBackgroundPreviews();
 
   const poster = resolveMediaUrl(PROFILE_DATA?.hero?.portraitImage || '');
   mountVideoPlayer(container, parsed, poster, true);
@@ -562,6 +764,7 @@ window.closeShowreelModal = function closeShowreelModal() {
 
   modal.classList.remove('is-open');
   document.body.classList.remove('modal-locked');
+  resumeVisibleBackgroundPreviews();
 
   setTimeout(() => {
     if (!modal.classList.contains('is-open')) {
@@ -588,13 +791,13 @@ function initShowreelModalEvents() {
 }
 
 /**
- * Dựng trình phát Video tối ưu tải mượt (HTML5 <video> Byte-Range cho R2 & YouTube iframe)
+ * Dựng trình phát Video trong Modal chi tiết (Bật tiếng ngay lập tức + Thanh điều khiển đầy đủ)
  */
 function mountVideoPlayer(container, parsed, posterUrl = '', autoplay = true) {
   if (!container || !parsed || parsed.type === 'none') return;
   unmountVideoPlayer(container);
 
-  if (parsed.type === 'youtube') {
+  if (parsed.type === 'youtube' || parsed.type === 'vimeo') {
     const iframe = document.createElement('iframe');
     iframe.src = autoplay ? parsed.autoplayEmbedUrl : parsed.embedUrl;
     iframe.title = 'Video Player';
@@ -606,18 +809,37 @@ function mountVideoPlayer(container, parsed, posterUrl = '', autoplay = true) {
     return;
   }
 
-  // HTML5 <video> trực tiếp từ Cloudflare R2 (https://media.hoayendirector.com/...)
+  // HTML5 <video> trực tiếp từ Cloudflare R2 / MP4 URL — BẬT TIẾNG (muted = false, volume = 1) + controls
   const video = document.createElement('video');
   video.src = parsed.src;
   video.controls = true;
+  video.autoplay = Boolean(autoplay);
   video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
   video.preload = autoplay ? 'auto' : 'metadata';
+  video.muted = false;
+  video.defaultMuted = false;
+  video.volume = 1;
   if (posterUrl) video.poster = posterUrl;
   video.className = 'w-full h-full object-contain bg-black';
   container.appendChild(video);
 
   if (autoplay) {
-    video.play().catch(() => {});
+    try {
+      video.muted = false;
+      video.defaultMuted = false;
+      video.volume = 1;
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          try {
+            video.muted = true;
+            video.play().catch(() => {});
+          } catch (_) {}
+        });
+      }
+    } catch (_) {}
   }
 }
 
@@ -625,9 +847,16 @@ function unmountVideoPlayer(container) {
   if (!container) return;
   container.querySelectorAll('video').forEach((v) => {
     try {
+      v.muted = true;
+      v.volume = 0;
       v.pause();
       v.removeAttribute('src');
       v.load();
+    } catch (_) {}
+  });
+  container.querySelectorAll('iframe').forEach((frame) => {
+    try {
+      frame.src = 'about:blank';
     } catch (_) {}
   });
   container.innerHTML = '';
@@ -768,6 +997,8 @@ function renderPortfolioGrid(category, animate = true) {
   const statusLabel = document.getElementById('portfolio-active-label');
   if (!grid) return;
 
+  cleanupPreviewVideosIn(grid);
+
   const items = getFilteredProjects(category);
   const catObj = PORTFOLIO_CATEGORIES.find((c) => c.id === category);
 
@@ -790,6 +1021,7 @@ function renderPortfolioGrid(category, animate = true) {
       const animClass = animate ? 'card-animate-in' : '';
       const videoInfo = parseVideo(item.videoUrl);
       const hasVideo = videoInfo.type !== 'none';
+      const isDirectVideo = videoInfo.type === 'html5';
       const imgSrc =
         resolveMediaUrl(item.image) ||
         (videoInfo.type === 'youtube' ? videoInfo.thumbnailUrl : '');
@@ -798,37 +1030,48 @@ function renderPortfolioGrid(category, animate = true) {
       <article
         class="portfolio-card ${animClass} group rounded-2xl overflow-hidden flex flex-col cursor-pointer focus-within:ring-2 focus-within:ring-[#C5A059]"
         ${animDelay}
-        onclick="openProjectModal(${Number(item.id)}, false)"
+        onclick="openProjectModal(${Number(item.id)}, true)"
         tabindex="0"
         role="button"
         aria-label="Xem chi tiết tác phẩm ${escapeHtml(item.title)}"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectModal(${Number(item.id)}, false);}"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectModal(${Number(item.id)}, true);}"
       >
         <div class="relative aspect-[16/10] bg-[#0B0D10] overflow-hidden">
-          <img
-            src="${escapeHtml(imgSrc)}"
-            alt="${escapeHtml(item.title)} - ${escapeHtml(item.role)}"
-            loading="lazy"
-            decoding="async"
-            class="card-image w-full h-full object-cover object-center brightness-90 group-hover:brightness-100"
-          />
-          <div class="absolute inset-0 bg-gradient-to-t from-[#14171D] via-[#0B0D10]/35 to-transparent"></div>
-
           ${
-            hasVideo
-              ? `<button
+            isDirectVideo
+              ? `<video
+                   src="${escapeHtml(videoInfo.src)}"
+                   ${imgSrc ? `poster="${escapeHtml(imgSrc)}"` : ''}
+                   autoplay
+                   muted
+                   loop
+                   playsinline
+                   webkit-playsinline
+                   preload="metadata"
+                   disablepictureinpicture
+                   aria-label="${escapeHtml(item.title)}"
+                   class="card-image card-preview-video w-full h-full object-cover object-center brightness-95 group-hover:brightness-100"
+                 ></video>
+                 <button
                    type="button"
                    onclick="event.stopPropagation(); openProjectModal(${Number(item.id)}, true);"
                    aria-label="Phát video tác phẩm ${escapeHtml(item.title)}"
-                   title="Phát video tác phẩm"
-                   class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-13 h-13 p-3.5 rounded-full bg-[#0B0D10]/85 hover:bg-[#C5A059] text-[#C5A059] hover:text-[#0B0D10] border-2 border-[#C5A059] shadow-[0_0_28px_rgba(197,160,89,0.45)] backdrop-blur-md flex items-center justify-center transition-all duration-300 hover:scale-110 cursor-pointer z-10"
+                   title="Xem video có âm thanh"
+                   class="card-video-fallback-play hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-[#0B0D10]/80 hover:bg-[#C5A059] text-[#C5A059] hover:text-[#0B0D10] border border-[#C5A059]/80 shadow-[0_0_24px_rgba(197,160,89,0.4)] backdrop-blur-md flex items-center justify-center transition-all duration-300 cursor-pointer z-10"
                  >
-                   <i class="fa-solid fa-play text-sm pl-0.5" aria-hidden="true"></i>
+                   <i class="fa-solid fa-play text-xs pl-0.5" aria-hidden="true"></i>
                  </button>`
-              : ''
+              : `<img
+                   src="${escapeHtml(imgSrc)}"
+                   alt="${escapeHtml(item.title)} - ${escapeHtml(item.role)}"
+                   loading="lazy"
+                   decoding="async"
+                   class="card-image w-full h-full object-cover object-center brightness-90 group-hover:brightness-100"
+                 />`
           }
+          <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14171D] via-[#0B0D10]/25 to-transparent"></div>
 
-          <div class="absolute bottom-3.5 right-3.5 w-9 h-9 rounded-full bg-[#0B0D10]/85 border border-[#C5A059]/50 text-[#C5A059] flex items-center justify-center transform translate-y-1 opacity-85 group-hover:translate-y-0 group-hover:opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#0B0D10] transition-all duration-300">
+          <div class="absolute bottom-3.5 right-3.5 w-9 h-9 rounded-full bg-[#0B0D10]/85 border border-[#C5A059]/50 text-[#C5A059] flex items-center justify-center transform translate-y-1 opacity-85 group-hover:translate-y-0 group-hover:opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#0B0D10] transition-all duration-300 z-10">
             <i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i>
           </div>
         </div>
@@ -861,12 +1104,14 @@ function renderPortfolioGrid(category, animate = true) {
     `;
     })
     .join('');
+
+  observePreviewVideosIn(grid);
 }
 
 // ============================================================================
-// 3. PROJECT DETAIL MODAL (WITH CLOUDFLARE R2 HTML5 VIDEO & YOUTUBE PLAYER)
+// 3. PROJECT DETAIL MODAL (WITH CLOUDFLARE R2 HTML5 VIDEO & YOUTUBE/VIMEO PLAYER)
 // ============================================================================
-window.openProjectModal = function openProjectModal(projectId, autoPlayVideo = false) {
+window.openProjectModal = function openProjectModal(projectId, autoPlayVideo = true) {
   const project = PORTFOLIO_DATA.find((p) => Number(p.id) === Number(projectId));
   if (!project) return;
 
@@ -875,6 +1120,7 @@ window.openProjectModal = function openProjectModal(projectId, autoPlayVideo = f
   const modal = document.getElementById('project-modal');
   if (!modal) return;
 
+  pauseAllBackgroundPreviews();
   populateModalContent(project, autoPlayVideo);
 
   modal.classList.remove('hidden');
@@ -916,7 +1162,7 @@ window.playActiveModalVideo = function playActiveModalVideo() {
   mountVideoPlayer(videoContainer, videoInfo, poster, true);
 };
 
-function populateModalContent(project, autoPlayVideo = false) {
+function populateModalContent(project, autoPlayVideo = true) {
   stopProjectModalVideo();
 
   const imgEl = document.getElementById('modal-image');
@@ -948,7 +1194,11 @@ function populateModalContent(project, autoPlayVideo = false) {
     playBtn.classList.toggle('hidden', !hasVideo);
     if (playLabel) {
       playLabel.textContent =
-        videoInfo.type === 'youtube' ? 'Phát Video (YouTube)' : 'Phát Video Tác Phẩm';
+        videoInfo.type === 'youtube'
+          ? 'Phát Video (YouTube)'
+          : videoInfo.type === 'vimeo'
+            ? 'Phát Video (Vimeo)'
+            : 'Phát Video Tác Phẩm';
     }
   }
 
@@ -991,6 +1241,7 @@ window.closeProjectModal = function closeProjectModal() {
 
   modal.classList.remove('is-open');
   document.body.classList.remove('modal-locked');
+  resumeVisibleBackgroundPreviews();
 
   setTimeout(() => {
     if (!modal.classList.contains('is-open')) {
@@ -1009,7 +1260,7 @@ window.navigateModalProject = function navigateModalProject(direction) {
 
   const nextProject = list[nextIndex];
   currentModalProjectId = nextProject.id;
-  populateModalContent(nextProject, false);
+  populateModalContent(nextProject, true);
 
   const scrollBody = document.getElementById('modal-scroll-body');
   if (scrollBody) scrollBody.scrollTop = 0;
@@ -1065,6 +1316,8 @@ function renderPostsGrid(posts) {
   const grid = document.getElementById('posts-grid');
   if (!grid) return;
 
+  cleanupPreviewVideosIn(grid);
+
   if (!posts || !posts.length) {
     grid.innerHTML = `
       <div class="col-span-full py-12 text-center text-sm text-[#8E96A8] rounded-2xl bg-slateDark/60 border border-white/[0.06]">
@@ -1076,9 +1329,13 @@ function renderPostsGrid(posts) {
 
   grid.innerHTML = posts
     .map((post) => {
-      const cover = resolveMediaUrl(post.coverImage);
+      const videoInfo = parseVideo(post.videoUrl);
+      const hasVideo = videoInfo.type !== 'none';
+      const isDirectVideo = videoInfo.type === 'html5';
+      const cover =
+        resolveMediaUrl(post.coverImage) ||
+        (videoInfo.type === 'youtube' ? videoInfo.thumbnailUrl : '');
       const safeSlug = escapeHtml(post.slug);
-      const hasVideo = parseVideo(post.videoUrl).type !== 'none';
       return `
       <article
         class="portfolio-card group rounded-2xl overflow-hidden flex flex-col cursor-pointer focus-within:ring-2 focus-within:ring-[#C5A059]"
@@ -1089,16 +1346,32 @@ function renderPostsGrid(posts) {
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPostModal('${safeSlug}');}"
       >
         <div class="relative aspect-[16/9.5] bg-[#0B0D10] overflow-hidden">
-          <img
-            src="${escapeHtml(cover)}"
-            alt="${escapeHtml(post.title)}"
-            loading="lazy"
-            decoding="async"
-            class="card-image w-full h-full object-cover object-center brightness-90 group-hover:brightness-100"
-          />
-          <div class="absolute inset-0 bg-gradient-to-t from-[#14171D] via-[#0B0D10]/30 to-transparent"></div>
+          ${
+            isDirectVideo
+              ? `<video
+                   src="${escapeHtml(videoInfo.src)}"
+                   ${cover ? `poster="${escapeHtml(cover)}"` : ''}
+                   autoplay
+                   muted
+                   loop
+                   playsinline
+                   webkit-playsinline
+                   preload="metadata"
+                   disablepictureinpicture
+                   aria-label="${escapeHtml(post.title)}"
+                   class="card-image card-preview-video w-full h-full object-cover object-center brightness-95 group-hover:brightness-100"
+                 ></video>`
+              : `<img
+                   src="${escapeHtml(cover)}"
+                   alt="${escapeHtml(post.title)}"
+                   loading="lazy"
+                   decoding="async"
+                   class="card-image w-full h-full object-cover object-center brightness-90 group-hover:brightness-100"
+                 />`
+          }
+          <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14171D] via-[#0B0D10]/25 to-transparent"></div>
 
-          <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+          <div class="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
             <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-medium tracking-wide bg-[#0B0D10]/85 text-[#E4C88E] border border-[#C5A059]/35 backdrop-blur-md">
               ${escapeHtml(post.category || 'Góc Chia Sẻ')}
             </span>
@@ -1142,14 +1415,18 @@ function renderPostsGrid(posts) {
     `;
     })
     .join('');
+
+  observePreviewVideosIn(grid);
 }
 
-window.openPostModal = async function openPostModal(slug) {
+window.openPostModal = function openPostModal(slug) {
   const post = POSTS_LIST.find((p) => p.slug === slug);
   if (!post) return;
 
   const modal = document.getElementById('post-modal');
   if (!modal) return;
+
+  pauseAllBackgroundPreviews();
 
   setText('post-modal-category', post.category || 'Góc Chia Sẻ');
   setText('post-modal-date', formatVietnameseDate(post.date));
@@ -1167,7 +1444,7 @@ window.openPostModal = async function openPostModal(slug) {
 
   if (videoWrap && parsedPostVideo.type !== 'none') {
     videoWrap.classList.remove('hidden');
-    mountVideoPlayer(videoWrap, parsedPostVideo, resolvedCover, false);
+    mountVideoPlayer(videoWrap, parsedPostVideo, resolvedCover, true);
     if (coverWrap) coverWrap.classList.add('hidden');
   } else {
     if (videoWrap) videoWrap.classList.add('hidden');
@@ -1200,15 +1477,23 @@ window.closePostModal = function closePostModal() {
   if (!modal || !modal.classList.contains('is-open')) return;
 
   unmountVideoPlayer(document.getElementById('post-modal-video-wrap'));
-  // Tạm dừng các video nhúng trong nội dung bài viết
+  // Tắt tiếng và dừng hẳn các video nhúng trong nội dung bài viết ngay lập tức
   document.querySelectorAll('#post-modal-content video').forEach((v) => {
     try {
+      v.muted = true;
+      v.volume = 0;
       v.pause();
+    } catch (_) {}
+  });
+  document.querySelectorAll('#post-modal-content iframe').forEach((frame) => {
+    try {
+      frame.src = 'about:blank';
     } catch (_) {}
   });
 
   modal.classList.remove('is-open');
   document.body.classList.remove('modal-locked');
+  resumeVisibleBackgroundPreviews();
 
   setTimeout(() => {
     if (!modal.classList.contains('is-open')) {
@@ -1245,10 +1530,10 @@ function renderInlineMarkdown(text) {
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
     const rawResolved = resolveMediaUrl(src);
     const vInfo = parseVideo(rawResolved);
-    if (vInfo.type === 'youtube') {
+    if (vInfo.type === 'youtube' || vInfo.type === 'vimeo') {
       return `<div class="video-embed-frame"><iframe src="${escapeHtml(vInfo.embedUrl)}" title="${alt}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
     }
-    if (/\.(mp4|webm|mov)(\?|$)/i.test(rawResolved)) {
+    if (/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(rawResolved)) {
       return `<video src="${escapeHtml(rawResolved)}" controls playsinline preload="metadata"></video>`;
     }
     return `<img src="${escapeHtml(rawResolved)}" alt="${alt}" loading="lazy" />`;
